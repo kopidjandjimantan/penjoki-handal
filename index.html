@@ -146,6 +146,20 @@
   .sh-login-submit { width:100%; border:0; border-radius:13px; padding:14px; color:#fff; font-weight:800;
     background:linear-gradient(110deg,#1678ed,#0b4db4); box-shadow:0 8px 18px rgba(19,102,230,.22); }
   .sh-login-submit:active { transform:scale(.99); }
+  .sh-register-note {
+    margin:14px 0 2px; padding:11px 13px; border:1px solid #dbeafe;
+    border-radius:12px; background:#f4f8ff; color:#475569;
+    font-size:12px; line-height:1.6; text-align:center;
+  }
+  .sh-register-note strong { color:#174a83; font-weight:800; }
+  .sh-wa-register {
+    display:flex; align-items:center; justify-content:center; gap:9px; width:100%;
+    margin-top:12px; padding:13px 12px; border-radius:13px; text-decoration:none;
+    color:#fff; font-size:13px; font-weight:800; letter-spacing:.2px;
+    background:linear-gradient(110deg,#25d366,#128c7e);
+    box-shadow:0 8px 18px rgba(18,140,126,.18);
+  }
+  .sh-wa-register:active { transform:scale(.99); }
   #sh-login-error { display:none; padding:11px 12px; border-radius:11px; color:#b42318; background:#fff0ef;
     font-size:13px; line-height:1.45; }
   #sh-login-success { display:none; padding:11px 12px; border-radius:11px; color:#087443; background:#e9f9f0;
@@ -172,7 +186,14 @@
       <div id="sh-login-success" style="margin-top:14px"></div>
       <button class="sh-login-submit" type="submit" style="margin-top:19px">MASUK APLIKASI <i class="fa-solid fa-arrow-right" style="margin-left:7px"></i></button>
     </form>
-    <div style="text-align:center;font-size:11px;color:#94a3b8;margin-top:19px">Akses khusus personil dengan data aktif</div>
+    <div class="sh-register-note">
+      <strong>Belum terdaftar?</strong> Silakan hubungi Admin untuk proses pendaftaran Kode Toko dan NIK agar akses dapat diaktifkan.
+    </div>
+    <a class="sh-wa-register" href="https://wa.me/6285783989307?text=Halo%20Admin%2C%0ASaya%20mau%20daftar%20akses%20Website.%20Berikut%20data%20saya%3A%0A%0ANama%20%3A%0ANIK%20%3A%0AKode%20Toko%20%3A%0A%0AMohon%20dibantu%20ya.%20Terima%20kasih%21" target="_blank" rel="noopener noreferrer">
+      <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+      DAFTAR AKSES VIA WHATSAPP
+    </a>
+    <div style="text-align:center;font-size:11px;color:#94a3b8;margin-top:13px">Akses khusus personil dengan data aktif</div>
   </div>
 </div>
 <script id="sh-login-script">
@@ -2107,12 +2128,13 @@
 
       // Tombol AI selalu memanggil Gemini secara langsung. Pencarian database
       // tetap berjalan terpisah dan hasil teratas hanya diberikan sebagai konteks.
-      const dbContext = (state.filteredResults || []).slice(0, 5).map((item, i) =>
-        `${i + 1}. Kategori: ${item.c || "UMUM"}\nSoal database: ${item.cleanQ || item.q || ""}\nKunci jawaban database: ${item.a || ""}`
+      // Batasi konteks database agar permintaan ke Gemini tidak terlalu besar.
+      const dbContext = (state.filteredResults || []).slice(0, 3).map((item, i) =>
+        `${i + 1}. Kategori: ${item.c || "UMUM"}\nSoal database: ${(item.cleanQ || item.q || "").slice(0, 350)}\nKunci jawaban database: ${(item.a || "").slice(0, 350)}`
       ).join("\n\n");
 
       const systemPrompt =
-        "Kamu adalah asisten AI aplikasi Si Joki Handal untuk membantu menjawab soal pelatihan karyawan toko ritel modern (Alfamart, Beanspot, E-Service, POS, perawatan aset, dan SOP toko). Pengguna menekan tombol AI secara sengaja, jadi jawab pertanyaan menggunakan pengetahuanmu sendiri dan jangan sekadar menyalin hasil database. Database adalah sumber kunci jawaban utama aplikasi; jika konteks database relevan, bandingkan dan jelaskan bila jawabanmu berbeda. Jangan mengarang fakta, tanggal, atau kebijakan. Jika tidak yakin, katakan tidak yakin dan sarankan verifikasi. Awali jawaban dengan 'Jawaban AI (referensi tambahan):' lalu berikan jawaban ringkas dan alasan singkat. Tegaskan bahwa jawaban AI bukan kunci resmi database.";
+        "Kamu adalah asisten AI aplikasi Si Joki Handal untuk membantu menjawab soal pelatihan karyawan toko ritel modern (Alfamart, Beanspot, E-Service, POS, perawatan aset, dan SOP toko). Pengguna menekan tombol AI secara sengaja, jadi jawab pertanyaan menggunakan pengetahuanmu sendiri dan jangan sekadar menyalin hasil database. Database adalah sumber kunci jawaban utama aplikasi; jika konteks database relevan, bandingkan dan jelaskan bila jawabanmu berbeda. Jangan mengarang fakta, tanggal, atau kebijakan. Jika tidak yakin, katakan tidak yakin dan sarankan verifikasi. Awali jawaban dengan 'Jawaban AI (referensi tambahan):' lalu jawab langsung dalam maksimal 3-5 kalimat, sertakan alasan singkat bila perlu. Hindari uraian panjang. Tegaskan bahwa jawaban AI bukan kunci resmi database.";
 
       const parts = [];
       if (dbContext) {
