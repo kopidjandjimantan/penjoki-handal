@@ -3,6 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1366E6" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/app-icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <title>Si Joki Handal - Cari soal, langsung ketemu jawabannya</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -160,6 +167,14 @@
     box-shadow:0 8px 18px rgba(18,140,126,.18);
   }
   .sh-wa-register:active { transform:scale(.99); }
+  .sh-install-app {
+    display:flex; align-items:center; justify-content:center; gap:9px; width:100%;
+    margin-top:11px; padding:13px 12px; border:1px solid #cbd5e1; border-radius:13px;
+    color:#174a83; font-size:12px; font-weight:800; letter-spacing:.15px;
+    background:linear-gradient(110deg,#f8fbff,#eaf2ff);
+    box-shadow:0 5px 14px rgba(23,74,131,.08);
+  }
+  .sh-install-app:active { transform:scale(.99); }
   #sh-login-error { display:none; padding:11px 12px; border-radius:11px; color:#b42318; background:#fff0ef;
     font-size:13px; line-height:1.45; }
   #sh-login-success { display:none; padding:11px 12px; border-radius:11px; color:#087443; background:#e9f9f0;
@@ -193,6 +208,11 @@
       <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
       DAFTAR AKSES VIA WHATSAPP
     </a>
+    <button id="sh-install-app" class="sh-install-app" type="button">
+      <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+      BUAT SHORTCUT / INSTAL APLIKASI
+    </button>
+    <p style="text-align:center;font-size:10px;line-height:1.5;color:#94a3b8;margin:8px 4px 0">Pasang Si Joki Handal di layar utama HP agar lebih mudah dibuka.</p>
     <div style="text-align:center;font-size:11px;color:#94a3b8;margin-top:13px">Akses khusus personil dengan data aktif</div>
   </div>
 </div>
@@ -306,92 +326,8 @@
     <!-- 1. HEADER & BRANDING ELEGAN -->
     <header class="pt-6 pb-4 flex flex-col items-center text-center">
       <div class="relative w-28 h-28 mb-2.5 select-none">
-        <div class="absolute inset-1 bg-blue-500/15 rounded-full blur-xl"></div>
-        <svg viewBox="0 0 240 225" class="relative w-full h-full drop-shadow-md" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#38BDF8" />
-              <stop offset="100%" stop-color="#0284C7" />
-            </linearGradient>
-            <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#0A4BB5" />
-              <stop offset="50%" stop-color="#1366E6" />
-              <stop offset="100%" stop-color="#0A4BB5" />
-            </linearGradient>
-            <clipPath id="badgeCircleClip">
-              <circle cx="120" cy="100" r="78" />
-            </clipPath>
-            <path id="ribbonCurvePath" d="M 28 152 Q 120 132 212 152" />
-          </defs>
-
-          <circle cx="120" cy="100" r="82" fill="#FFFFFF" stroke="#1366E6" stroke-width="5" />
-
-          <g clip-path="url(#badgeCircleClip)">
-            <rect x="35" y="18" width="170" height="165" fill="url(#skyGrad)" />
-            <circle cx="120" cy="82" r="56" fill="#7DD3FC" opacity="0.45" />
-
-            <!-- Rak Barang Toko Mini -->
-            <rect x="44" y="42" width="44" height="75" rx="4" fill="#1E293B" />
-            <rect x="48" y="48" width="16" height="12" rx="2" fill="#EF4444" />
-            <rect x="67" y="48" width="16" height="12" rx="2" fill="#FACC15" />
-            <rect x="48" y="66" width="16" height="12" rx="2" fill="#3B82F6" />
-            <rect x="67" y="66" width="16" height="12" rx="2" fill="#22C55E" />
-            <rect x="48" y="84" width="35" height="12" rx="2" fill="#F97316" />
-
-            <!-- Karakter Kasir Ritel -->
-            <path d="M84 134 C84 104, 156 104, 156 134 Z" fill="#1D4ED8" />
-            <path d="M84 134 C84 106, 106 104, 114 134 Z" fill="#DC2626" />
-            <path d="M156 134 C156 106, 134 104, 126 134 Z" fill="#DC2626" />
-            <circle cx="120" cy="80" r="21" fill="#FDBA74" />
-            <path d="M99 78 C99 58, 141 58, 141 78 C139 67, 129 65, 120 66 C110 65, 102 68, 99 78 Z" fill="#1E293B" />
-            <path d="M101 66 C103 52, 137 52, 139 66 Z" fill="#DC2626" />
-            <path d="M118 64 L151 66 C148 71, 130 71, 118 68 Z" fill="#1366E6" />
-            <circle cx="113" cy="79" r="2.2" fill="#1E293B" />
-            <circle cx="128" cy="79" r="2.2" fill="#1E293B" />
-            <path d="M114 87 Q120 93 126 87" stroke="#9A3412" stroke-width="2.3" fill="none" stroke-linecap="round" />
-
-            <!-- Monitor Kasir POS -->
-            <rect x="142" y="86" width="44" height="32" rx="4" fill="#0F172A" stroke="#CBD5E1" stroke-width="2" />
-            <rect x="146" y="90" width="36" height="22" rx="2" fill="#38BDF8" />
-            <rect x="160" y="118" width="8" height="14" fill="#475569" />
-
-            <!-- Meja Kasir & Tumpukan Buku -->
-            <rect x="38" y="126" width="164" height="28" fill="#F8FAFC" />
-            <rect x="54" y="112" width="40" height="8" rx="2" fill="#EF4444" />
-            <rect x="58" y="120" width="42" height="8" rx="2" fill="#FACC15" />
-
-            <!-- Ombak Laut Biru -->
-            <path d="M35 148 Q78 136 120 150 T205 146 L205 185 L35 185 Z" fill="#0284C7" />
-            <path d="M35 158 Q85 170 135 156 T205 161 L205 185 L35 185 Z" fill="#38BDF8" opacity="0.88" />
-          </g>
-
-          <!-- Ujung Lipatan Pita -->
-          <path d="M14 146 L34 138 L34 172 L14 164 L22 155 Z" fill="#083B8E" />
-          <path d="M226 146 L206 138 L206 172 L226 164 L218 155 Z" fill="#083B8E" />
-
-          <!-- Pita Melengkung -->
-          <path
-            d="M 26 136 Q 120 114 214 136 L 214 170 Q 120 148 26 170 Z"
-            fill="url(#ribbonGrad)"
-            stroke="#FACC15"
-            stroke-width="3.2"
-            stroke-linejoin="round"
-          />
-
-          <text
-            font-family="Plus Jakarta Sans, sans-serif"
-            font-weight="900"
-            font-size="16.5"
-            letter-spacing="0.6"
-            fill="#FFFFFF"
-            stroke="#0A3A8A"
-            stroke-width="0.65"
-          >
-            <textPath href="#ribbonCurvePath" startOffset="50%" text-anchor="middle">
-              SI JOKI HANDAL
-            </textPath>
-          </text>
-        </svg>
+        <div class="absolute inset-1 bg-amber-400/20 rounded-3xl blur-xl"></div>
+        <img src="./icons/app-icon-512.png" alt="Si Joki Handal - pegawai retail mengerjakan tugas" class="relative w-full h-full object-cover rounded-3xl border-[3px] border-amber-400 shadow-lg" />
       </div>
 
       <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100/80 text-[#1366E6] text-[11px] font-bold tracking-wide uppercase mb-1.5">
@@ -2500,5 +2436,52 @@
 })();
 </script>
 
+<script id="sh-pwa-install">
+(function () {
+  let deferredPrompt = null;
+  const installButton = document.getElementById('sh-install-app');
+  if (!installButton) return;
+
+  window.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    deferredPrompt = event;
+    installButton.innerHTML = '<i class="fa-solid fa-download" aria-hidden="true"></i> INSTAL APLIKASI DI HP';
+  });
+
+  installButton.addEventListener('click', async function () {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try {
+        await deferredPrompt.userChoice;
+      } catch (error) {}
+      deferredPrompt = null;
+      return;
+    }
+
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isAndroid = /android/i.test(navigator.userAgent);
+    let message = 'Untuk membuat shortcut Si Joki Handal, buka menu browser (ikon ⋮ atau Bagikan), lalu pilih “Tambahkan ke layar utama” atau “Instal aplikasi”.';
+    if (isAndroid) {
+      message = 'Di HP Android: buka website ini melalui Google Chrome, tekan menu ⋮ di pojok kanan atas, lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”. Ikuti petunjuk sampai ikon Si Joki Handal muncul di layar HP.';
+    } else if (isIOS) {
+      message = 'Di iPhone: buka website ini melalui Safari, tekan tombol Bagikan, pilih “Add to Home Screen” / “Tambahkan ke Layar Utama”, lalu tekan Tambahkan.';
+    }
+    alert(message);
+  });
+
+  window.addEventListener('appinstalled', function () {
+    installButton.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> APLIKASI BERHASIL DIPASANG';
+    installButton.disabled = true;
+  });
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./service-worker.js').catch(function (error) {
+        console.warn('Service worker belum dapat didaftarkan:', error);
+      });
+    });
+  }
+})();
+</script>
 </body>
 </html>
