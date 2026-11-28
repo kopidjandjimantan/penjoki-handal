@@ -251,9 +251,9 @@
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-10 h-10 shrink-0 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center"><i class="fa-solid fa-user"></i></div>
         <div class="min-w-0">
-          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Login sebagai</div>
-          <div id="sh-user-name" class="text-sm font-extrabold text-[#0F294A] truncate">Pengguna</div>
-          <div id="sh-store-name" class="text-[11px] font-semibold text-slate-500 truncate">Nama Toko</div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Nama Toko</div>
+          <div id="sh-user-name" class="text-sm font-extrabold text-[#0F294A] truncate">Nama Toko</div>
+          <div id="sh-store-name" class="text-[11px] font-semibold text-slate-500 truncate">Kode Toko | NIK | Nama Personil</div>
         </div>
       </div>
       <button id="sh-admin-open" type="button" class="hidden shrink-0 px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold"><i class="fa-solid fa-shield-halved mr-1"></i> Admin</button>
@@ -597,20 +597,12 @@
     <!-- 7. FOOTER -->
     <footer class="mt-8 pt-4 border-t border-slate-200/80 text-center text-[12.5px] text-slate-500 font-medium space-y-1.5">
       <div>
-        Si Joki Handal &middot; By Qmr &middot;
+        Si Joki Handal &middot; By @kopidjandjimantan &middot;
         <button id="logoutBtn" type="button" class="text-[#1366E6] hover:underline font-semibold">
           Keluar
         </button>
       </div>
-      <div class="flex items-center justify-center gap-3 text-[11.5px]">
-        <button id="footerDbBtn" type="button" class="text-slate-400 hover:text-[#1366E6] underline transition">
-          Kelola Database
-        </button>
-        <span class="text-slate-300">&bull;</span>
-        <button id="footerBackupBtn" type="button" class="text-slate-400 hover:text-[#1366E6] underline transition">
-          Simpan HTML Mandiri &amp; AI
-        </button>
-      </div>
+
     </footer>
 
     <!-- TOMBOL MELAYANG KEMBALI KE ATAS -->
@@ -802,6 +794,18 @@
         </div>
         <button id="closeSettingsBtn" type="button" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Menu khusus admin -->
+      <div class="pt-2 border-t border-slate-200 space-y-2">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Menu Khusus Admin</div>
+        <button
+          id="footerDbBtn"
+          type="button"
+          class="w-full py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition"
+        >
+          <i class="fa-solid fa-database"></i> Kelola Database
         </button>
       </div>
 
@@ -2343,7 +2347,6 @@
         settingsModal.classList.remove("hidden");
       };
       document.getElementById("openSettingsBtn").addEventListener("click", openSettings);
-      document.getElementById("footerBackupBtn").addEventListener("click", openSettings);
       document.getElementById("closeSettingsBtn").addEventListener("click", () => settingsModal.classList.add("hidden"));
       document.getElementById("saveSettingsBtn").addEventListener("click", () => {
         const keyVal = document.getElementById("geminiApiKeyInput").value.trim();
@@ -2423,7 +2426,7 @@
     if(!bar) return;
     if(!u){bar.classList.add('hidden'); return}
     bar.classList.remove('hidden');
-    $('sh-user-name').textContent=u.nama_user || 'Pengguna';
+    $('sh-user-name').textContent=u.nama || 'Nama Toko';
     $('sh-store-name').textContent=u.kode+' | '+u.nik+' | '+(u.nama_user || 'Pengguna');
     const admin=isAdmin(u);
     adminBtn.classList.toggle('hidden',!admin);
