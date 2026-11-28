@@ -31,13 +31,22 @@ module.exports = async function handler(req, res) {
   let lastMessage = "Layanan AI sedang tidak tersedia.";
   for (const model of ALLOWED_MODELS) {
     try {
+      // Gunakan tingkat penalaran rendah untuk pertanyaan singkat agar waktu tunggu lebih cepat.
+      const modelBody = { ...body };
+      const originalConfig = body.generationConfig || {};
+      modelBody.generationConfig = {
+        ...originalConfig,
+        ...(model === "gemini-3.8-flash"
+          ? { thinkingConfig: { ...(originalConfig.thinkingConfig || {}), thinkingLevel: "LOW" } }
+          : { thinkingConfig: { ...(originalConfig.thinkingConfig || {}), thinkingBudget: 0 } })
+      };
       const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey
         },
-        body: serialized
+        body: JSON.stringify(modelBody)
       });
       const raw = await upstream.text();
       let data = {};
