@@ -1,6 +1,6 @@
 // Vercel Serverless Function: keeps GEMINI_API_KEY on the server.
 // Configure GEMINI_API_KEY in Vercel Project Settings > Environment Variables.
-const ALLOWED_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+const ALLOWED_MODELS = ["gemini-3.8-flash", "gemini-2.5-flash"];
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
