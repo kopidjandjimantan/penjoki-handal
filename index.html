@@ -42,7 +42,7 @@
 
   <style>
     body {
-      background-color: #F4F7FB;
+      background: linear-gradient(180deg, #EBF3FD 0%, #F8FAFC 42%, #F1F5F9 100%);
       color: #0F172A;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: contain;
@@ -56,12 +56,20 @@
       scrollbar-width: none;
     }
 
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 10px 28px -10px rgba(15, 41, 74, 0.08);
+    }
+
     mark.kw-highlight {
-      background-color: #FEF08A;
+      background: linear-gradient(120deg, #FEF08A 0%, #FDE047 100%);
       color: #0F294A;
       font-weight: 700;
-      padding: 0 3px;
-      border-radius: 4px;
+      padding: 1px 4px;
+      border-radius: 5px;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
     }
@@ -75,11 +83,11 @@
     }
 
     @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(6px); }
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
     .card-enter {
-      animation: fadeSlideUp 0.18s ease-out both;
+      animation: fadeSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
     .custom-checkbox {
@@ -88,36 +96,38 @@
       width: 18px;
       height: 18px;
       border: 1.8px solid #94A3B8;
-      border-radius: 5px;
+      border-radius: 6px;
       background-color: #FFFFFF;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.15s ease;
+      transition: all 0.2s ease;
     }
     .custom-checkbox:checked {
       background-color: #1366E6;
       border-color: #1366E6;
+      box-shadow: 0 2px 6px rgba(19, 102, 230, 0.35);
     }
     .custom-checkbox:checked::after {
       content: '\f00c';
       font-family: 'Font Awesome 6 Free';
       font-weight: 900;
       color: white;
-      font-size: 11px;
+      font-size: 10px;
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center selection:bg-blue-200 selection:text-blue-950">
 
   <!-- Container Utama Mobile-First Centered (max-width 480px) -->
-  <div class="w-full max-w-[480px] min-h-screen bg-[#F4F7FB] flex flex-col px-3.5 pb-12 relative">
+  <div class="w-full max-w-[480px] min-h-screen flex flex-col px-3.5 pb-12 relative">
 
-    <!-- 1. HEADER & BRANDING -->
-    <header class="pt-4 pb-3 flex flex-col items-center text-center">
-      <div class="relative w-36 h-34 mb-1.5 select-none">
-        <svg viewBox="0 0 240 225" class="w-full h-full drop-shadow-md" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. HEADER & BRANDING ELEGAN -->
+    <header class="pt-6 pb-4 flex flex-col items-center text-center">
+      <div class="relative w-28 h-28 mb-2.5 select-none">
+        <div class="absolute inset-1 bg-blue-500/15 rounded-full blur-xl"></div>
+        <svg viewBox="0 0 240 225" class="relative w-full h-full drop-shadow-md" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stop-color="#38BDF8" />
@@ -204,79 +214,79 @@
         </svg>
       </div>
 
-      <h1 class="font-display font-extrabold text-[19px] leading-snug text-[#0F294A] tracking-tight px-3">
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100/80 text-[#1366E6] text-[11px] font-bold tracking-wide uppercase mb-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#1366E6] animate-pulse"></span>
+        Smart Bank Soal &amp; Kunci Jawaban
+      </span>
+
+      <h1 class="font-display font-extrabold text-[20px] leading-snug text-[#0F294A] tracking-tight px-2">
         Cari soal, langsung ketemu jawabannya
       </h1>
     </header>
 
-    <!-- 2. KARTU AKSES & DATABASE (ROYAL BLUE #1366E6) -->
-    <section class="bg-gradient-to-br from-[#1366E6] to-[#0C4DB3] text-white rounded-2xl px-4 py-3.5 shadow-md shadow-blue-900/15 mb-3">
-      <!-- Baris 1: ID Pengguna + Tombol Import & Pengaturan -->
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <button id="openIdModalBtn" type="button" class="flex items-center gap-2 text-[13.5px] font-bold tracking-wide hover:opacity-90 active:scale-95 transition">
-          <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[11px]">
-            <i class="fa-solid fa-user"></i>
+    <!-- 2. TOOLBAR DATABASE MINIMALIS & ELEGAN (TANPA ID & SISA TOKEN) -->
+    <section class="glass-panel rounded-2xl px-3.5 py-2.5 mb-3.5 flex items-center justify-between gap-2">
+      <!-- Status Database -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#1366E6] to-[#0C4DB3] text-white flex items-center justify-center shadow-xs">
+          <i class="fa-solid fa-database text-xs"></i>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider leading-none mb-0.5">Database</span>
+          <span id="dbModeChip" class="text-[12px] font-extrabold text-[#0F294A] leading-none">
+            Tertanam
           </span>
-          <span>ID: <span id="userIdDisplay">K53D9</span></span>
-          <i class="fa-solid fa-pen text-[10px] text-blue-200"></i>
-        </button>
-
-        <div class="flex items-center gap-1.5">
-          <button
-            id="openSettingsBtn"
-            type="button"
-            title="Pengaturan AI & Simpan HTML Mandiri"
-            class="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-white border border-white/25 flex items-center justify-center text-[11.5px] transition"
-          >
-            <i class="fa-solid fa-gear"></i>
-          </button>
-          <button
-            id="openImporterBtn"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#1366E6] hover:bg-blue-50 active:scale-95 text-[12px] font-extrabold transition shadow-xs"
-          >
-            <span>📂</span>
-            <span>Import Soal</span>
-          </button>
         </div>
       </div>
 
-      <!-- Baris 2: Sisa Akses Live Countdown & Status Data Tertanam -->
-      <div class="flex items-center justify-between gap-2 text-[12.5px] font-semibold text-blue-50">
-        <div class="flex items-center gap-2">
-          <span class="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center text-[11px]">
-            <i class="fa-solid fa-calendar-days"></i>
-          </span>
-          <span>
-            SISA AKSES:
-            <span id="countdownTimer" class="font-mono font-bold tracking-tight text-white">26700 hari 06:59:34</span>
-          </span>
-        </div>
-        <span id="dbModeChip" class="text-[10.5px] px-2 py-0.5 rounded-md bg-emerald-400/25 border border-emerald-200/40 text-white font-bold uppercase tracking-wider">
-          Tertanam
-        </span>
+      <!-- Tombol Import & Pengaturan -->
+      <div class="flex items-center gap-2">
+        <button
+          id="openImporterBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1366E6] hover:bg-[#0C4DB3] active:scale-95 text-white text-[12px] font-bold transition shadow-xs shadow-blue-600/20"
+        >
+          <i class="fa-solid fa-folder-plus text-[11px]"></i>
+          <span>Import Soal</span>
+        </button>
+
+        <button
+          id="openSettingsBtn"
+          type="button"
+          title="Pengaturan AI & Simpan HTML Mandiri"
+          class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 active:scale-95 text-slate-700 flex items-center justify-center text-[13px] transition"
+        >
+          <i class="fa-solid fa-sliders"></i>
+        </button>
+      </div>
+
+      <!-- Elemen tersembunyi agar skrip JS bawaan tetap berjalan mulus tanpa error -->
+      <div class="hidden" aria-hidden="true">
+        <button id="openIdModalBtn" type="button"><span id="userIdDisplay"></span></button>
+        <span id="countdownTimer"></span>
       </div>
     </section>
 
     <!-- 3. BILAH PENCARIAN & AKSI STICKY -->
-    <div id="stickyHeader" class="sticky top-0 z-30 bg-[#F4F7FB]/95 backdrop-blur-md pt-1.5 pb-2.5 -mx-3.5 px-3.5 transition-shadow">
+    <div id="stickyHeader" class="sticky top-0 z-30 bg-[#EBF3FD]/90 backdrop-blur-lg pt-2 pb-2.5 -mx-3.5 px-3.5 transition-shadow">
       <div class="flex items-center gap-2">
-        <!-- Kotak Pencarian Pill -->
-        <div class="relative flex-1 flex items-center bg-white rounded-full border-2 border-[#1366E6] shadow-xs focus-within:ring-4 focus-within:ring-[#1366E6]/15 transition-all">
+        <!-- Kotak Pencarian Modern -->
+        <div class="relative flex-1 flex items-center bg-white rounded-2xl border border-slate-200/90 shadow-sm focus-within:border-[#1366E6] focus-within:ring-4 focus-within:ring-[#1366E6]/10 transition-all">
+          <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs pl-3.5"></i>
           <input
             id="searchInput"
             type="text"
             autocomplete="off"
             enterkeyhint="search"
             placeholder="Tempel atau ketik soal..."
-            class="w-full bg-transparent pl-4 pr-16 py-2.5 text-[14.5px] font-medium text-slate-800 placeholder-slate-400 focus:outline-none rounded-full"
+            class="w-full bg-transparent pl-2.5 pr-16 py-2.5 text-[14px] font-medium text-slate-800 placeholder-slate-400 focus:outline-none rounded-2xl"
           />
 
           <button
             id="pasteSearchBtn"
             type="button"
             title="Tempel soal dari clipboard"
-            class="absolute right-2 px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 active:scale-95 text-[#1366E6] text-[11px] font-extrabold transition"
+            class="absolute right-2 px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-[#1366E6] text-[11px] font-bold transition"
           >
             Tempel
           </button>
@@ -285,30 +295,30 @@
             id="clearSearchBtn"
             type="button"
             aria-label="Hapus pencarian"
-            class="hidden absolute right-2 w-7 h-7 rounded-full text-[#1366E6] hover:bg-blue-50 active:scale-90 flex items-center justify-center transition"
+            class="hidden absolute right-2 w-7 h-7 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:scale-90 flex items-center justify-center transition"
           >
             <i class="fa-solid fa-xmark text-sm font-bold"></i>
           </button>
         </div>
 
-        <!-- Tombol Bulat AI -->
+        <!-- Tombol AI -->
         <button
           id="aiSearchBtn"
           type="button"
           title="Cari Jawaban Pembanding dengan AI"
-          class="w-11 h-11 shrink-0 rounded-full bg-white border-2 border-[#1366E6] hover:bg-blue-50 active:scale-95 shadow-xs flex items-center justify-center font-display font-extrabold text-[14px] text-[#1366E6] transition"
+          class="w-10 h-10 shrink-0 rounded-2xl bg-white border border-slate-200/90 hover:border-[#1366E6] hover:bg-blue-50 active:scale-95 shadow-sm flex items-center justify-center font-display font-extrabold text-[13px] text-[#1366E6] transition"
         >
           AI
         </button>
 
-        <!-- Tombol Bulat Kamera -->
+        <!-- Tombol Kamera -->
         <button
           id="cameraBtn"
           type="button"
           title="Scan atau Upload Foto Soal"
-          class="w-11 h-11 shrink-0 rounded-full bg-white border-2 border-[#1366E6] hover:bg-blue-50 active:scale-95 shadow-xs flex items-center justify-center text-[#1366E6] transition"
+          class="w-10 h-10 shrink-0 rounded-2xl bg-white border border-slate-200/90 hover:border-[#1366E6] hover:bg-blue-50 active:scale-95 shadow-sm flex items-center justify-center text-[#1366E6] transition"
         >
-          <i class="fa-solid fa-camera text-[16.5px]"></i>
+          <i class="fa-solid fa-camera text-[15px]"></i>
         </button>
         <input id="imageUploadInput" type="file" accept="image/*" class="hidden" />
       </div>
@@ -340,7 +350,7 @@
     <main class="flex-1 flex flex-col gap-3 mt-1">
 
       <!-- Banner AI Bekerja -->
-      <div id="aiLoadingBanner" class="hidden py-2.5 px-3.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center gap-2 text-[13.5px] font-semibold text-[#1366E6] ai-thinking">
+      <div id="aiLoadingBanner" class="hidden py-2.5 px-3.5 rounded-2xl bg-blue-50 border border-blue-200 flex items-center gap-2 text-[13.5px] font-semibold text-[#1366E6] ai-thinking">
         <span>AI bekerja...</span>
         <span class="text-amber-500">✨</span>
         <span id="aiLoadingText">Mencari soal yang paling mirip...</span>
@@ -684,36 +694,12 @@
     </div>
   </div>
 
-  <!-- MODAL GANTI ID AKSES -->
+  <!-- MODAL GANTI ID AKSES (Tersembunyi) -->
   <div id="idModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-[360px] rounded-2xl p-5 shadow-xl border border-blue-100">
-      <div class="flex items-center gap-2.5 mb-2">
-        <div class="w-9 h-9 rounded-full bg-blue-100 text-[#1366E6] flex items-center justify-center font-bold">
-          <i class="fa-solid fa-id-card"></i>
-        </div>
-        <div>
-          <h3 class="font-display font-bold text-base text-slate-900">Ganti ID Akses</h3>
-          <p class="text-xs text-slate-500">Masukkan kode ID Si Joki Handal Anda</p>
-        </div>
-      </div>
-
-      <input
-        id="newIdInput"
-        type="text"
-        maxlength="12"
-        value="K53D9"
-        placeholder="Contoh: K53D9"
-        class="w-full mt-2 px-3.5 py-2.5 rounded-xl border-2 border-blue-200 focus:border-[#1366E6] focus:outline-none font-mono font-bold uppercase text-slate-800"
-      />
-
-      <div class="flex items-center justify-end gap-2 mt-4">
-        <button id="cancelModalBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">
-          Batal
-        </button>
-        <button id="saveIdBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-[#1366E6] text-white hover:bg-[#0C4DB3]">
-          Simpan ID
-        </button>
-      </div>
+      <input id="newIdInput" type="text" maxlength="12" value="K53D9" />
+      <button id="cancelModalBtn" type="button">Batal</button>
+      <button id="saveIdBtn" type="button">Simpan</button>
     </div>
   </div>
 
