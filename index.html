@@ -247,15 +247,15 @@
 
 
     <!-- PROFIL PENGGUNA & AKSES ADMIN -->
-    <section id="sh-user-bar" class="hidden mb-3 mt-3 rounded-2xl bg-white border border-blue-100 shadow-sm px-3.5 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-3 min-w-0">
+    <section id="sh-user-bar" class="hidden mb-3 mt-3 rounded-2xl bg-white border border-blue-100 shadow-sm px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0 w-full">
         <div class="w-10 h-10 shrink-0 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center"><i class="fa-solid fa-user"></i></div>
         <div class="min-w-0">
           <div id="sh-user-name" class="text-sm font-extrabold text-[#0F294A] truncate">Nama Toko</div>
           <div id="sh-store-name" class="text-[11px] font-semibold text-slate-500 truncate">Kode Toko | NIK | Nama Personil</div>
         </div>
       </div>
-      <button id="sh-admin-open" type="button" class="hidden shrink-0 px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold"><i class="fa-solid fa-shield-halved mr-1"></i> Admin</button>
+      <button id="sh-admin-open" type="button" style="margin:10px 0 0 auto; flex:0 0 auto; position:relative; z-index:1" class="hidden shrink-0 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold"><i class="fa-solid fa-shield-halved mr-1"></i> Admin</button>
     </section>
 
     <div id="sh-admin-modal" class="hidden fixed inset-0 z-[99990] bg-slate-950/60 backdrop-blur-sm p-3 items-center justify-center">
@@ -2140,7 +2140,9 @@
         } else if (message.includes("HTTP_400") || message.includes("GEMINI_400")) {
           friendlyMessage = "Permintaan AI ditolak. Periksa konfigurasi API Key atau coba pertanyaan lain.";
         } else if (message.includes("HTTP_404")) {
-          friendlyMessage = "Model AI tidak tersedia untuk API Key ini. Buat/periksa API Key di Google AI Studio.";
+          friendlyMessage = "Endpoint AI /api/gemini tidak ditemukan. Pastikan folder api/gemini.js berada sejajar dengan index.html di root repository GitHub, lalu deploy ulang Vercel.";
+        } else if (message.includes("HTTP_500") || message.includes("FUNCTION_INVOCATION_FAILED")) {
+          friendlyMessage = "Server AI Vercel mengalami kesalahan. Periksa Runtime Logs di Vercel dan pastikan GEMINI_API_KEY sudah diatur di Environment Variables.";
         } else if (message.includes("NETWORK_ERROR")) {
           friendlyMessage = "Tidak dapat terhubung ke server AI. Periksa internet atau jaringan yang digunakan.";
         } else if (message.includes("EMPTY_RESPONSE") || message.includes("PROMPT_BLOCKED")) {
