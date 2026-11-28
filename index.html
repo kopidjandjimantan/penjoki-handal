@@ -186,18 +186,18 @@
   const nikInput = document.getElementById('sh-nik');
   const errorBox = document.getElementById('sh-login-error');
   const successBox = document.getElementById('sh-login-success');
-  const logoutBtn = document.getElementById('sh-logout');
-
   function unlock(user) {
     screen.classList.add('sh-hidden');
-    logoutBtn.style.display = 'block';
+    const logoutBtn = document.getElementById('sh-logout');
+    if (logoutBtn) logoutBtn.style.display = 'block';
     try { sessionStorage.setItem('sh_login_user', JSON.stringify(user)); } catch(e) {}
     document.body.dataset.shAuthenticated = 'true';
     window.dispatchEvent(new CustomEvent('sh-user-login', { detail: user }));
   }
   function lock() {
     screen.classList.remove('sh-hidden');
-    logoutBtn.style.display = 'none';
+    const logoutBtn = document.getElementById('sh-logout');
+    if (logoutBtn) logoutBtn.style.display = 'none';
     document.body.dataset.shAuthenticated = 'false';
     window.dispatchEvent(new CustomEvent('sh-user-logout'));
     try { sessionStorage.removeItem('sh_login_user'); } catch(e) {}
