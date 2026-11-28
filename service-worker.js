@@ -1,4 +1,4 @@
-const CACHE_NAME = 'si-joki-handal-shell-v1';
+const CACHE_NAME = 'si-joki-handal-shell-v3';
 self.addEventListener('install', event => {
   self.skipWaiting();
 });

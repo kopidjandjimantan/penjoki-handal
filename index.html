@@ -2442,6 +2442,49 @@
   const installButton = document.getElementById('sh-install-app');
   if (!installButton) return;
 
+  const style = document.createElement('style');
+  style.textContent = `
+    .sh-install-overlay{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(7,18,38,.68);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease}
+    .sh-install-overlay.sh-open{opacity:1;visibility:visible}
+    .sh-install-dialog{position:relative;width:min(100%,420px);max-height:88vh;overflow:auto;border-radius:26px;background:linear-gradient(155deg,#fff 0%,#f5f8ff 100%);box-shadow:0 28px 90px rgba(0,0,0,.32);padding:25px 22px 22px;transform:translateY(18px) scale(.97);transition:transform .24s ease;font-family:Inter,system-ui,sans-serif;color:#14233d}
+    .sh-install-overlay.sh-open .sh-install-dialog{transform:translateY(0) scale(1)}
+    .sh-install-close{position:absolute;right:14px;top:14px;width:36px;height:36px;border:0;border-radius:50%;background:#edf2fa;color:#52627b;font-size:22px;cursor:pointer}
+    .sh-install-brand{width:82px;height:82px;object-fit:cover;border-radius:22px;display:block;margin:2px auto 15px;box-shadow:0 8px 22px rgba(19,102,230,.18)}
+    .sh-install-title{text-align:center;font-size:23px;line-height:1.2;font-weight:900;letter-spacing:-.6px;margin:0 24px 7px;color:#10284b}
+    .sh-install-sub{text-align:center;font-size:13px;line-height:1.55;color:#64748b;margin:0 0 20px}
+    .sh-install-step{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border:1px solid #e3eaf5;background:#fff;border-radius:16px;margin:9px 0}
+    .sh-install-num{flex:0 0 30px;height:30px;border-radius:10px;background:#e8f0ff;color:#1760c8;display:grid;place-items:center;font-size:13px;font-weight:900}
+    .sh-install-step strong{display:block;font-size:13px;color:#172b4d;margin:0 0 3px}
+    .sh-install-step span{display:block;font-size:12px;line-height:1.5;color:#64748b}
+    .sh-install-tip{margin:14px 2px 17px;padding:11px 13px;border-radius:13px;background:#fff8e6;border:1px solid #ffebbb;color:#805b13;font-size:11px;line-height:1.5}
+    .sh-install-ok{width:100%;border:0;border-radius:15px;padding:14px 16px;background:linear-gradient(100deg,#1766df,#0c4eb5);color:#fff;font-weight:800;font-size:14px;box-shadow:0 8px 18px rgba(19,102,230,.22);cursor:pointer}
+    @media(prefers-reduced-motion:reduce){.sh-install-overlay,.sh-install-dialog{transition:none}}
+  `;
+  document.head.appendChild(style);
+
+  const overlay = document.createElement('div');
+  overlay.className = 'sh-install-overlay';
+  overlay.innerHTML = `
+    <section class="sh-install-dialog" role="dialog" aria-modal="true" aria-labelledby="sh-install-title">
+      <button class="sh-install-close" type="button" aria-label="Tutup">×</button>
+      <img class="sh-install-brand" src="./icons/app-icon-192.png" alt="Ikon Si Joki Handal">
+      <h2 class="sh-install-title" id="sh-install-title">Pasang Si Joki Handal</h2>
+      <p class="sh-install-sub">Akses lebih cepat langsung dari layar utama HP kamu.</p>
+      <div class="sh-install-step"><b class="sh-install-num">1</b><div><strong>Tekan menu Chrome ⋮</strong><span>Buka menu tiga titik di pojok kanan atas browser.</span></div></div>
+      <div class="sh-install-step"><b class="sh-install-num">2</b><div><strong>Pilih instalasi</strong><span>Pilih “Instal aplikasi” atau “Tambahkan ke layar utama”.</span></div></div>
+      <div class="sh-install-step"><b class="sh-install-num">3</b><div><strong>Konfirmasi pemasangan</strong><span>Ikuti petunjuk sampai ikon Si Joki Handal muncul di layar HP.</span></div></div>
+      <div class="sh-install-tip"><strong>Catatan:</strong> Chrome hanya menampilkan pilihan instal jika website memenuhi syarat pemasangan. Tombol ini akan membuka pemasangan otomatis jika Chrome menyediakan opsi tersebut.</div>
+      <button class="sh-install-ok" type="button">MENGERTI, SAYA LANJUTKAN</button>
+    </section>`;
+  document.body.appendChild(overlay);
+
+  function closeGuide(){ overlay.classList.remove('sh-open'); document.body.style.overflow=''; }
+  function showGuide(){ overlay.classList.add('sh-open'); document.body.style.overflow='hidden'; }
+  overlay.querySelector('.sh-install-close').addEventListener('click', closeGuide);
+  overlay.querySelector('.sh-install-ok').addEventListener('click', closeGuide);
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeGuide(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGuide(); });
+
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     deferredPrompt = event;
@@ -2449,24 +2492,31 @@
   });
 
   installButton.addEventListener('click', async function () {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      try {
-        await deferredPrompt.userChoice;
-      } catch (error) {}
-      deferredPrompt = null;
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+      showGuide();
+      overlay.querySelector('.sh-install-title').textContent = 'Si Joki Handal sudah terpasang';
+      overlay.querySelector('.sh-install-sub').textContent = 'Aplikasi sudah dibuka dalam mode layar utama.';
+      overlay.querySelector('.sh-install-tip').innerHTML = '<strong>Berhasil!</strong> Kamu sudah menggunakan Si Joki Handal seperti aplikasi.';
       return;
     }
-
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const isAndroid = /android/i.test(navigator.userAgent);
-    let message = 'Untuk membuat shortcut Si Joki Handal, buka menu browser (ikon ⋮ atau Bagikan), lalu pilih “Tambahkan ke layar utama” atau “Instal aplikasi”.';
-    if (isAndroid) {
-      message = 'Di HP Android: buka website ini melalui Google Chrome, tekan menu ⋮ di pojok kanan atas, lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”. Ikuti petunjuk sampai ikon Si Joki Handal muncul di layar HP.';
-    } else if (isIOS) {
-      message = 'Di iPhone: buka website ini melalui Safari, tekan tombol Bagikan, pilih “Add to Home Screen” / “Tambahkan ke Layar Utama”, lalu tekan Tambahkan.';
+    if (deferredPrompt) {
+      const promptEvent = deferredPrompt;
+      deferredPrompt = null;
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          installButton.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> APLIKASI SEDANG DIPASANG';
+        } else {
+          showGuide();
+        }
+      } catch (error) {
+        console.warn('Prompt instalasi tidak tersedia:', error);
+        showGuide();
+      }
+      return;
     }
-    alert(message);
+    showGuide();
   });
 
   window.addEventListener('appinstalled', function () {
@@ -2476,7 +2526,7 @@
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./service-worker.js').catch(function (error) {
+      navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }).catch(function (error) {
         console.warn('Service worker belum dapat didaftarkan:', error);
       });
     });
