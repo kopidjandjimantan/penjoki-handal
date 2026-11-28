@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Si Joki Handal",
+  "short_name": "Si Joki",
+  "description": "Cari soal, langsung ketemu jawabannya.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F7FB",
+  "theme_color": "#1366E6",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
