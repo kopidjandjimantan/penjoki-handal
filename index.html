@@ -2157,6 +2157,10 @@
         } else if (message.includes("EMPTY_RESPONSE") || message.includes("PROMPT_BLOCKED")) {
           friendlyMessage = "AI tidak memberikan jawaban untuk permintaan ini. Coba tulis ulang soalnya.";
         }
+        // Tampilkan detail diagnostik di area jawaban agar penyebab kegagalan
+        // dapat diketahui tanpa harus membuka Runtime Logs Vercel.
+        aiAnswerEl.textContent = friendlyMessage + "\n\nDetail teknis: " + message;
+        fallbackSection.classList.remove("hidden");
         showToast(friendlyMessage);
       } finally {
         loadingBanner.classList.add("hidden");
