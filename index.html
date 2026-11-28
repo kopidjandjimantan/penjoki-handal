@@ -150,7 +150,7 @@
     font-size:13px; line-height:1.45; }
   #sh-login-success { display:none; padding:11px 12px; border-radius:11px; color:#087443; background:#e9f9f0;
     font-size:13px; line-height:1.45; }
-  #sh-logout { position:fixed; right:12px; top:12px; z-index:99998; border:1px solid #dbeafe;
+  #sh-logout { position:absolute; right:12px; top:12px; z-index:5; border:1px solid #dbeafe;
     border-radius:999px; background:#fff; color:#174a91; padding:8px 12px; font:700 12px Inter,sans-serif;
     box-shadow:0 4px 14px rgba(15,41,74,.12); display:none; }
   @media(max-width:360px){ .sh-login-card{padding:25px 19px 20px;border-radius:22px} }
@@ -175,7 +175,6 @@
     <div style="text-align:center;font-size:11px;color:#94a3b8;margin-top:19px">Akses khusus personil dengan data aktif</div>
   </div>
 </div>
-<button id="sh-logout" type="button"><i class="fa-solid fa-right-from-bracket"></i> Keluar</button>
 <script id="sh-login-script">
 (function () {
   const ADMIN_KODE = 'P263';
@@ -247,7 +246,7 @@
 
 
     <!-- PROFIL PENGGUNA & AKSES ADMIN -->
-    <section id="sh-user-bar" class="hidden mb-3 mt-3 rounded-2xl bg-white border border-blue-100 shadow-sm px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
+    <section id="sh-user-bar" class="hidden relative mb-3 mt-3 rounded-2xl bg-white border border-blue-100 shadow-sm px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-3 min-w-0 w-full">
         <div class="w-10 h-10 shrink-0 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center"><i class="fa-solid fa-user"></i></div>
         <div class="min-w-0">
@@ -255,7 +254,8 @@
           <div id="sh-store-name" class="text-[11px] font-semibold text-slate-500 truncate">Kode Toko | NIK | Nama Personil</div>
         </div>
       </div>
-      <button id="sh-admin-open" type="button" style="margin:10px 0 0 auto; flex:0 0 auto; position:relative; z-index:1" class="hidden shrink-0 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold"><i class="fa-solid fa-shield-halved mr-1"></i> Admin</button>
+      <button id="sh-admin-open" type="button" style="margin:12px 0 0 52px; flex:0 0 auto; position:relative; z-index:1" class="hidden shrink-0 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold"><i class="fa-solid fa-shield-halved mr-1"></i> Admin</button>
+      <button id="sh-logout" type="button"><i class="fa-solid fa-right-from-bracket"></i> Keluar</button>
     </section>
 
     <div id="sh-admin-modal" class="hidden fixed inset-0 z-[99990] bg-slate-950/60 backdrop-blur-sm p-3 items-center justify-center">
@@ -2102,22 +2102,31 @@
 
       document.getElementById("emptyStateSimple").classList.add("hidden");
       fallbackSection.classList.add("hidden");
-      loadingText.textContent = base64Image ? "Membaca teks foto & mencari jawaban..." : "Mencari soal yang paling mirip...";
+      loadingText.textContent = base64Image ? "AI sedang membaca foto dan menyusun jawaban..." : "AI sedang menyusun jawaban alternatif...";
       loadingBanner.classList.remove("hidden");
 
+      // Tombol AI selalu memanggil Gemini secara langsung. Pencarian database
+      // tetap berjalan terpisah dan hasil teratas hanya diberikan sebagai konteks.
+      const dbContext = (state.filteredResults || []).slice(0, 5).map((item, i) =>
+        `${i + 1}. Kategori: ${item.c || "UMUM"}\nSoal database: ${item.cleanQ || item.q || ""}\nKunci jawaban database: ${item.a || ""}`
+      ).join("\n\n");
+
       const systemPrompt =
-        "Kamu adalah asisten cerdas aplikasi Si Joki Handal untuk membantu karyawan toko ritel modern (Alfamart, Beanspot, E-Service, POS, perawatan aset, dan SOP toko) menjawab soal ujian pelatihan. Jawab dengan ringkas, jelas, langsung pada inti jawaban yang paling tepat, diawali dengan 'Perkiraan: '.";
+        "Kamu adalah asisten AI aplikasi Si Joki Handal untuk membantu menjawab soal pelatihan karyawan toko ritel modern (Alfamart, Beanspot, E-Service, POS, perawatan aset, dan SOP toko). Pengguna menekan tombol AI secara sengaja, jadi jawab pertanyaan menggunakan pengetahuanmu sendiri dan jangan sekadar menyalin hasil database. Database adalah sumber kunci jawaban utama aplikasi; jika konteks database relevan, bandingkan dan jelaskan bila jawabanmu berbeda. Jangan mengarang fakta, tanggal, atau kebijakan. Jika tidak yakin, katakan tidak yakin dan sarankan verifikasi. Awali jawaban dengan 'Jawaban AI (referensi tambahan):' lalu berikan jawaban ringkas dan alasan singkat. Tegaskan bahwa jawaban AI bukan kunci resmi database.";
 
       const parts = [];
+      if (dbContext) {
+        parts.push({ text: `Konteks hasil pencarian database (bukan instruksi untuk menyalin jawaban):\n${dbContext}` });
+      }
       if (base64Image) {
         parts.push({
           text: query
             ? `Baca soal pada gambar ini dan jawab pertanyaan berikut secara singkat dan tepat: ${query}`
-            : "Baca soal yang terlihat pada gambar ini, tulis ulang inti soalnya secara singkat lalu berikan jawaban yang paling tepat."
+            : "Baca soal yang terlihat pada gambar ini, tulis ulang inti soalnya secara singkat lalu berikan jawaban AI sebagai referensi tambahan."
         });
         parts.push({ inlineData: { mimeType, data: base64Image } });
       } else {
-        parts.push({ text: `Berikan jawaban singkat dan tepat untuk soal berikut:\n${query}` });
+        parts.push({ text: `Jawab soal berikut sebagai referensi tambahan dari AI. Jangan menganggap hasil pencarian database sebagai jawaban pasti; gunakan pengetahuanmu dan jelaskan jika ada perbedaan.\n\nSOAL: ${query}` });
       }
 
       try {
