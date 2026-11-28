@@ -1,22 +1,64 @@
-const CACHE_NAME = 'si-joki-handal-shell-v3';
-self.addEventListener('install', event => {
-  self.skipWaiting();
+const CACHE_NAME = 'si-joki-handal-pwa-v4';
+const APP_SHELL = [
+  './',
+  './manifest.webmanifest',
+  './icons/app-icon-192.png',
+  './icons/app-icon-512.png',
+  './icons/apple-touch-icon.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // Cache aset inti. Jika salah satu aset opsional gagal, proses instalasi SW tetap berjalan.
+    await Promise.all(APP_SHELL.map(async (url) => {
+      try {
+        const response = await fetch(url, { cache: 'reload' });
+        if (response.ok) await cache.put(url, response);
+      } catch (_) {}
+    }));
+    await self.skipWaiting();
+  })());
 });
-self.addEventListener('activate', event => {
+
+self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).catch(async () => {
-      const cached = await caches.match('./');
-      return cached || Response.error();
-    }));
+
+  // Halaman: utamakan jaringan agar data dan fitur website tetap terbaru.
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put('./', response.clone());
+        }
+        return response;
+      } catch (_) {
+        return (await caches.match('./')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Aset inti yang sudah tersimpan dapat dipakai dari cache.
+  if (APP_SHELL.some((path) => url.pathname.endsWith(path.replace('./', '/')))) {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      return fetch(request);
+    })());
   }
 });
