@@ -34,12 +34,17 @@ module.exports = async function handler(req, res) {
   try {
     const modelBody = { ...body };
     const originalConfig = body.generationConfig || {};
+    // Permintaan bergambar memakai mode berpikir paling ringan agar soal
+    // pilihan ganda lebih cepat diproses; teks tetap memakai LOW.
+    const hasImage = Array.isArray(body.contents) && body.contents.some(item =>
+      Array.isArray(item?.parts) && item.parts.some(part => part?.inlineData?.data)
+    );
     modelBody.generationConfig = {
       ...originalConfig,
-      maxOutputTokens: Math.min(Number(originalConfig.maxOutputTokens) || 384, 512),
+      maxOutputTokens: Math.min(Number(originalConfig.maxOutputTokens) || (hasImage ? 192 : 256), hasImage ? 256 : 384),
       thinkingConfig: {
         ...(originalConfig.thinkingConfig || {}),
-        thinkingLevel: "LOW"
+        thinkingLevel: hasImage ? "MINIMAL" : "LOW"
       }
     };
 

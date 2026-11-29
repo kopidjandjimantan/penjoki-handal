@@ -1,6 +1,6 @@
 // Vercel Serverless Function: keeps GEMINI_API_KEY on the server.
 // Configure GEMINI_API_KEY in Vercel Project Settings > Environment Variables.
-const ALLOWED_MODELS = ["gemini-3.8-flash", "gemini-2.5-flash"];
+const GEMINI_MODEL = "gemini-3.8-flash";
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -27,49 +27,68 @@ module.exports = async function handler(req, res) {
     return res.status(413).json({ error: "REQUEST_TOO_LARGE", message: "Ukuran permintaan terlalu besar." });
   }
 
-  let lastStatus = 502;
-  let lastMessage = "Layanan AI sedang tidak tersedia.";
-  for (const model of ALLOWED_MODELS) {
-    try {
-      // Gunakan tingkat penalaran rendah untuk pertanyaan singkat agar waktu tunggu lebih cepat.
-      const modelBody = { ...body };
-      const originalConfig = body.generationConfig || {};
-      modelBody.generationConfig = {
-        ...originalConfig,
-        ...(model === "gemini-3.8-flash"
-          ? { thinkingConfig: { ...(originalConfig.thinkingConfig || {}), thinkingLevel: "LOW" } }
-          : { thinkingConfig: { ...(originalConfig.thinkingConfig || {}), thinkingBudget: 0 } })
-      };
-      const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify(modelBody)
+  // Gunakan satu model stabil untuk semua permintaan teks maupun gambar.
+  // Jangan diam-diam berpindah ke model lama karena hasil AI bisa berbeda.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 55000);
+  try {
+    const modelBody = { ...body };
+    const originalConfig = body.generationConfig || {};
+    // Permintaan bergambar memakai mode berpikir paling ringan agar soal
+    // pilihan ganda lebih cepat diproses; teks tetap memakai LOW.
+    const hasImage = Array.isArray(body.contents) && body.contents.some(item =>
+      Array.isArray(item?.parts) && item.parts.some(part => part?.inlineData?.data)
+    );
+    modelBody.generationConfig = {
+      ...originalConfig,
+      maxOutputTokens: Math.min(Number(originalConfig.maxOutputTokens) || (hasImage ? 192 : 256), hasImage ? 256 : 384),
+      thinkingConfig: {
+        ...(originalConfig.thinkingConfig || {}),
+        thinkingLevel: hasImage ? "MINIMAL" : "LOW"
+      }
+    };
+
+    const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify(modelBody),
+      signal: controller.signal
+    });
+    const raw = await upstream.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
+
+    if (!upstream.ok) {
+      const status = upstream.status;
+      const message = data?.error?.message || "Permintaan ke Gemini gagal.";
+      return res.status(status >= 400 && status <= 599 ? status : 502).json({
+        error: `GEMINI_${status}`,
+        message,
+        model: GEMINI_MODEL
       });
-      const raw = await upstream.text();
-      let data = {};
-      try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
-
-      if (upstream.ok) {
-        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("\n").trim();
-        if (text) return res.status(200).json({ text });
-        return res.status(502).json({ error: "EMPTY_RESPONSE", message: "Model AI tidak mengembalikan jawaban." });
-      }
-
-      lastStatus = upstream.status;
-      lastMessage = data?.error?.message || "Permintaan ke Gemini gagal.";
-      if (upstream.status === 404) continue;
-      if ([400, 401, 403, 429].includes(upstream.status)) {
-        return res.status(upstream.status).json({ error: `GEMINI_${upstream.status}`, message: lastMessage });
-      }
-    } catch (err) {
-      lastStatus = 502;
-      lastMessage = "Tidak dapat menghubungi layanan Gemini.";
     }
-  }
 
-  return res.status(lastStatus >= 400 && lastStatus <= 599 ? lastStatus : 502)
-    .json({ error: "GEMINI_REQUEST_FAILED", message: lastMessage });
+    const candidate = data?.candidates?.[0];
+    const text = candidate?.content?.parts?.map(part => part.text || "").join("\n").trim();
+    if (text) return res.status(200).json({ text, model: GEMINI_MODEL });
+
+    const blockReason = data?.promptFeedback?.blockReason;
+    return res.status(502).json({
+      error: blockReason ? "PROMPT_BLOCKED" : "EMPTY_RESPONSE",
+      message: blockReason
+        ? `Permintaan diblokir oleh filter keamanan Gemini (${blockReason}).`
+        : "Gemini 3.8 Flash tidak mengembalikan teks jawaban.",
+      model: GEMINI_MODEL
+    });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      return res.status(504).json({ error: "GEMINI_TIMEOUT", message: "Gemini membutuhkan waktu terlalu lama. Coba lagi." });
+    }
+    return res.status(502).json({ error: "GEMINI_CONNECTION_FAILED", message: "Tidak dapat menghubungi layanan Gemini." });
+  } finally {
+    clearTimeout(timeout);
+  }
 };
