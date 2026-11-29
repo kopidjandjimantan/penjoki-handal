@@ -2112,7 +2112,7 @@
           systemInstruction: { parts: [{ text: systemPrompt }] },
           generationConfig: {
             maxOutputTokens: base64Image ? 192 : 256,
-            thinkingConfig: { thinkingLevel: base64Image ? "MINIMAL" : "LOW" }
+            thinkingConfig: { thinkingLevel: "LOW" }
           }
         });
         aiAnswerEl.textContent = aiReply.trim();
@@ -2121,10 +2121,12 @@
       } catch (err) {
         const message = String(err?.message || err || "");
         let friendlyMessage = "AI gagal merespons. Periksa koneksi internet lalu coba lagi.";
-        if (message.includes("AI_NOT_CONFIGURED") || message.includes("HTTP_503")) {
+        if (message.includes("AI_NOT_CONFIGURED")) {
           friendlyMessage = "AI belum dikonfigurasi oleh admin. Tambahkan GEMINI_API_KEY di Vercel Settings > Environment Variables, lalu deploy ulang.";
         } else if (message.includes("HTTP_401") || message.includes("HTTP_403") || message.includes("GEMINI_401") || message.includes("GEMINI_403")) {
           friendlyMessage = "Gemini API Key tidak valid atau belum memiliki izin. Periksa API Key di Pengaturan.";
+        } else if (message.includes("GEMINI_FALLBACK_") || message.includes("GEMINI_503") || message.includes("GEMINI_429")) {
+          friendlyMessage = "Gemini utama sedang sibuk dan model cadangan juga belum tersedia. Coba lagi beberapa saat.";
         } else if (message.includes("HTTP_429") || message.includes("GEMINI_429")) {
           friendlyMessage = "Kuota AI sedang habis atau terlalu banyak permintaan. Coba beberapa saat lagi.";
         } else if (message.includes("HTTP_400") || message.includes("GEMINI_400")) {
