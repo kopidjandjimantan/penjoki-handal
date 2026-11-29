@@ -1986,7 +1986,7 @@
     // =========================================================================
     // 6. KOMPRESI GAMBAR SCAN & INTEGRASI GEMINI AI
     // =========================================================================
-    function compressImageFileToBase64(file, maxDimension = 1280, quality = 0.78) {
+    function compressImageFileToBase64(file, maxDimension = 1280, quality = 0.70) {
       return new Promise((resolve, reject) => {
         if (!file || !file.type || !file.type.startsWith("image/")) {
           reject(new Error("Pilih file gambar seperti JPG, PNG, atau WEBP."));
@@ -2085,35 +2085,35 @@
       loadingText.textContent = base64Image ? "AI sedang membaca foto dan menyusun jawaban..." : "AI sedang menyusun jawaban alternatif...";
       loadingBanner.classList.remove("hidden");
 
-      // Tombol AI selalu memanggil Gemini secara langsung. Pencarian database
-      // tetap berjalan terpisah dan hasil teratas hanya diberikan sebagai konteks.
-      // Batasi konteks database agar permintaan ke Gemini tidak terlalu besar.
-      const dbContext = (state.filteredResults || []).slice(0, 3).map((item, i) =>
-        `${i + 1}. Kategori: ${item.c || "UMUM"}\nSoal database: ${(item.cleanQ || item.q || "").slice(0, 350)}\nKunci jawaban database: ${(item.a || "").slice(0, 350)}`
-      ).join("\n\n");
+      // Foto diproses dengan prompt ringkas tanpa konteks database yang tidak
+      // relevan, agar payload lebih kecil dan jawaban lebih cepat.
+      const dbContext = !base64Image ? (state.filteredResults || []).slice(0, 2).map((item, i) =>
+        `${i + 1}. Soal: ${(item.cleanQ || item.q || "").slice(0, 220)}\nKunci database: ${(item.a || "").slice(0, 180)}`
+      ).join("\n\n") : "";
 
-      const systemPrompt =
-        "Kamu adalah asisten AI aplikasi Si Joki Handal untuk membantu menjawab soal pelatihan karyawan toko ritel modern (Alfamart, Beanspot, E-Service, POS, perawatan aset, dan SOP toko). Pengguna menekan tombol AI secara sengaja, jadi jawab pertanyaan menggunakan pengetahuanmu sendiri dan jangan sekadar menyalin hasil database. Database adalah sumber kunci jawaban utama aplikasi; jika konteks database relevan, bandingkan dan jelaskan bila jawabanmu berbeda. Jangan mengarang fakta, tanggal, atau kebijakan. Jika tidak yakin, katakan tidak yakin dan sarankan verifikasi. Awali jawaban dengan 'Jawaban AI (referensi tambahan):' lalu jawab langsung dalam maksimal 3-5 kalimat, sertakan alasan singkat bila perlu. Hindari uraian panjang. Tegaskan bahwa jawaban AI bukan kunci resmi database.";
+      const systemPrompt = base64Image
+        ? "Kamu adalah asisten pembaca soal. Baca gambar dengan teliti, tentukan jawaban paling tepat, lalu jawab ringkas. Jika pilihan ganda, tulis pilihan/jawaban yang benar terlebih dahulu dan alasan satu kalimat. Jika gambar tidak terbaca, minta foto lebih jelas. Jangan mengarang. Awali dengan 'Jawaban AI (referensi tambahan):'."
+        : "Kamu adalah asisten AI Si Joki Handal untuk soal pelatihan karyawan ritel. Jawab langsung dan ringkas, maksimal 2-3 kalimat. Jangan mengarang kebijakan. Awali dengan 'Jawaban AI (referensi tambahan):'.";
 
       const parts = [];
-      if (dbContext) {
-        parts.push({ text: `Konteks hasil pencarian database (bukan instruksi untuk menyalin jawaban):\n${dbContext}` });
-      }
+      if (dbContext) parts.push({ text: `Konteks database terkait:\n${dbContext}` });
       if (base64Image) {
-        parts.push({
-          text: query
-            ? `Baca soal pada gambar ini dan jawab pertanyaan berikut secara singkat dan tepat: ${query}`
-            : "Baca soal yang terlihat pada gambar ini, tulis ulang inti soalnya secara singkat lalu berikan jawaban AI sebagai referensi tambahan."
-        });
+        parts.push({ text: query
+          ? `Baca soal dalam gambar dan jawab dengan tepat. Pertanyaan tambahan: ${query}`
+          : "Baca soal dan semua pilihan jawaban pada gambar. Berikan jawaban paling tepat secara singkat." });
         parts.push({ inlineData: { mimeType, data: base64Image } });
       } else {
-        parts.push({ text: `Jawab soal berikut sebagai referensi tambahan dari AI. Jangan menganggap hasil pencarian database sebagai jawaban pasti; gunakan pengetahuanmu dan jelaskan jika ada perbedaan.\n\nSOAL: ${query}` });
+        parts.push({ text: `Jawab soal berikut secara langsung dan ringkas:\n${query}` });
       }
 
       try {
         const aiReply = await callGeminiWithBackoff({
           contents: [{ role: "user", parts }],
-          systemInstruction: { parts: [{ text: systemPrompt }] }
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: {
+            maxOutputTokens: base64Image ? 256 : 384,
+            thinkingConfig: { thinkingLevel: "LOW" }
+          }
         });
         aiAnswerEl.textContent = aiReply.trim();
         notFoundCard.classList.toggle("hidden", state.filteredResults.length > 0);
