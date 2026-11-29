@@ -179,9 +179,11 @@
     font-size:13px; line-height:1.45; }
   #sh-login-success { display:none; padding:11px 12px; border-radius:11px; color:#087443; background:#e9f9f0;
     font-size:13px; line-height:1.45; }
-  #sh-logout { position:absolute; right:12px; top:12px; z-index:5; border:1px solid #dbeafe;
-    border-radius:999px; background:#fff; color:#174a91; padding:8px 12px; font:700 12px Inter,sans-serif;
-    box-shadow:0 4px 14px rgba(15,41,74,.12); display:none; }
+  #sh-logout.sh-user-logout { position:static; z-index:auto; flex:0 0 auto; white-space:nowrap;
+    border:1px solid #dbeafe; border-radius:999px; background:#fff; color:#174a91;
+    padding:8px 11px; font:700 12px Inter,sans-serif; box-shadow:0 4px 14px rgba(15,41,74,.12);
+    display:none; margin:0; align-self:flex-start; }
+  #sh-live-clock { font-variant-numeric:tabular-nums; }
   @media(max-width:360px){ .sh-login-card{padding:25px 19px 20px;border-radius:22px} }
 </style>
 <div id="sh-login-screen" role="dialog" aria-modal="true" aria-label="Login Si Joki Handal">
@@ -287,16 +289,17 @@
 
 
     <!-- PROFIL PENGGUNA & AKSES ADMIN -->
-    <section id="sh-user-bar" class="hidden relative mb-3 mt-3 rounded-2xl bg-white border border-blue-100 shadow-sm px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-3 min-w-0 w-full">
+    <section id="sh-user-bar" class="hidden relative mb-3 mt-3 rounded-2xl bg-white border border-blue-100 shadow-sm px-3.5 py-3 flex flex-col gap-2.5">
+      <div class="flex items-start gap-3 w-full min-w-0">
         <div class="w-10 h-10 shrink-0 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center"><i class="fa-solid fa-user"></i></div>
-        <div class="min-w-0">
-          <div id="sh-user-name" class="text-sm font-extrabold text-[#0F294A] truncate">Nama Toko</div>
-          <div id="sh-store-name" class="text-[11px] font-semibold text-slate-500 truncate">Kode Toko | NIK | Nama Personil</div>
+        <div class="flex-1 min-w-0 pt-0.5">
+          <div id="sh-user-name" class="text-sm font-extrabold text-[#0F294A] leading-snug break-words">Nama Toko</div>
+          <div id="sh-store-name" class="mt-0.5 text-[11px] font-semibold text-slate-500 leading-snug break-words">Kode Toko | NIK | Nama Personil</div>
+          <div id="sh-live-clock" class="mt-1 text-[11px] font-bold text-blue-700 leading-snug" aria-live="off">Memuat waktu...</div>
         </div>
+        <button id="sh-logout" type="button" class="sh-user-logout shrink-0 self-start"><i class="fa-solid fa-right-from-bracket"></i> Keluar</button>
       </div>
-      <button id="sh-admin-open" type="button" style="margin:12px 0 0 52px; flex:0 0 auto; position:relative; z-index:1" class="hidden shrink-0 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold"><i class="fa-solid fa-shield-halved mr-1"></i> Admin</button>
-      <button id="sh-logout" type="button"><i class="fa-solid fa-right-from-bracket"></i> Keluar</button>
+      <button id="sh-admin-open" type="button" class="hidden self-start ml-[52px] shrink-0 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold"><i class="fa-solid fa-shield-halved mr-1"></i> Admin</button>
     </section>
 
     <div id="sh-admin-modal" class="hidden fixed inset-0 z-[99990] bg-slate-950/60 backdrop-blur-sm p-3 items-center justify-center">
@@ -2483,6 +2486,8 @@
   function isAdmin(u){return !!u && u.kode===ADMIN_KODE && u.nik===ADMIN_NIK}
   function applyUser(u){
     if(!bar) return;
+    const logoutBtn=$('sh-logout');
+    if(logoutBtn) logoutBtn.style.display=u ? 'inline-flex' : 'none';
     if(!u){bar.classList.add('hidden'); return}
     bar.classList.remove('hidden');
     $('sh-user-name').textContent=u.nama || 'Nama Toko';
@@ -2501,6 +2506,18 @@
   }
   function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
   function formatDate(s){try{return new Date(s).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})}catch(e){return ''}}
+  function updateLiveClock(){
+    const el=$('sh-live-clock');
+    if(!el) return;
+    const now=new Date();
+    try {
+      const date=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'2-digit',month:'long',year:'numeric',timeZone:'Asia/Jakarta'}).format(now);
+      const time=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:'Asia/Jakarta'}).format(now);
+      el.textContent=date+' · '+time+' WIB';
+    } catch(e) { el.textContent=now.toLocaleString('id-ID'); }
+  }
+  updateLiveClock();
+  setInterval(updateLiveClock,1000);
   document.addEventListener('DOMContentLoaded',()=>applyUser(current()));
   window.addEventListener('sh-user-login',e=>applyUser(e.detail));
   window.addEventListener('sh-user-logout',()=>{applyUser(null);close()});
