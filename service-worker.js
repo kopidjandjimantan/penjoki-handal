@@ -1,4 +1,4 @@
-const CACHE_NAME = 'si-joki-handal-pwa-v9';
+const CACHE_NAME = 'si-joki-handal-pwa-logout-footer-v2';
 const APP_SHELL = [
   './',
   './manifest.webmanifest',
