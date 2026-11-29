@@ -27,3 +27,11 @@ CATATAN KEAMANAN
 - Endpoint `/api/gemini` membatasi waktu per model; jika Gemini 3.8 Flash timeout atau terkena 429/5xx, sistem mencoba Gemini 3.5 Flash-Lite.
 - `/api/gemini-v2` dipertahankan sebagai alias kompatibilitas untuk halaman lama yang masih tersimpan di cache.
 - Nama environment variable tetap `GEMINI_API_KEY`.
+
+
+## Perbaikan aplikasi terinstal (29 November 2026)
+
+- Database 99.750 soal dipindahkan dari JavaScript inline 20 MB ke `questions.json`.
+- Halaman kini dapat dirender lebih dahulu; database dimuat asinkron setelah DOM siap.
+- Service worker menggunakan cache versi baru dan menyimpan `questions.json` setelah unduhan pertama agar pembukaan berikutnya lebih cepat.
+- Setelah deploy, tutup aplikasi terinstal sepenuhnya lalu buka kembali. Jika masih memakai versi lama, hapus aplikasi dari layar utama dan pasang ulang dari Chrome.

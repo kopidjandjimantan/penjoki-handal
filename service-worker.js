@@ -1,4 +1,4 @@
-const CACHE_NAME = 'si-joki-handal-pwa-logout-footer-v2';
+const CACHE_NAME = 'si-joki-handal-pwa-fast-start-v3';
 const APP_SHELL = [
   './',
   './manifest.webmanifest',
@@ -35,6 +35,25 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Database besar disimpan setelah unduhan pertama agar pembukaan berikutnya
+  // dari ikon aplikasi dapat memakai cache tanpa mengunduh ulang seluruh data.
+  if (url.pathname.endsWith('/questions.json')) {
+    const networkUpdate = caches.open(CACHE_NAME).then((cache) =>
+      fetch(request).then((response) => {
+        if (response && response.ok) cache.put(request, response.clone());
+        return response;
+      })
+    );
+    // Daftarkan pembaruan saat event fetch masih aktif.
+    event.waitUntil(networkUpdate.catch(() => {}));
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      return cached || networkUpdate;
+    })());
+    return;
+  }
 
   // Halaman: utamakan jaringan agar data dan fitur website tetap terbaru.
   if (request.mode === 'navigate') {
