@@ -2045,7 +2045,7 @@
       // API Key dikelola aman di server Vercel (GEMINI_API_KEY), bukan di browser.
       let response;
       try {
-        response = await fetch("/api/gemini", {
+        response = await fetch("/api/gemini-v2", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
@@ -2130,7 +2130,7 @@
         } else if (message.includes("HTTP_400") || message.includes("GEMINI_400")) {
           friendlyMessage = "Permintaan AI ditolak. Periksa konfigurasi API Key atau coba pertanyaan lain.";
         } else if (message.includes("HTTP_404")) {
-          friendlyMessage = "Endpoint AI /api/gemini tidak ditemukan. Pastikan folder api/gemini.js berada sejajar dengan index.html di root repository GitHub, lalu deploy ulang Vercel.";
+          friendlyMessage = "Endpoint AI /api/gemini-v2 tidak ditemukan. Pastikan folder api/gemini.js berada sejajar dengan index.html di root repository GitHub, lalu deploy ulang Vercel.";
         } else if (message.includes("HTTP_500") || message.includes("FUNCTION_INVOCATION_FAILED")) {
           friendlyMessage = "Server AI Vercel mengalami kesalahan. Periksa Runtime Logs di Vercel dan pastikan GEMINI_API_KEY sudah diatur di Environment Variables.";
         } else if (message.includes("GEMINI_TIMEOUT")) {
