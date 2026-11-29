@@ -44,19 +44,26 @@ module.exports = async function handler(req, res) {
       maxOutputTokens: Math.min(Number(originalConfig.maxOutputTokens) || (hasImage ? 192 : 256), hasImage ? 256 : 384),
       thinkingConfig: {
         ...(originalConfig.thinkingConfig || {}),
-        thinkingLevel: hasImage ? "MINIMAL" : "LOW"
+        thinkingLevel: "LOW"
       }
     };
 
-    const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify(modelBody),
-      signal: controller.signal
-    });
+    let upstream;
+    // Google dapat mengembalikan 503 saat kapasitas model sedang padat.
+    // Ulangi maksimal dua kali dengan jeda bertahap; jangan mengganti model.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify(modelBody),
+        signal: controller.signal
+      });
+      if (upstream.status !== 503 || attempt === 2) break;
+      await new Promise(resolve => setTimeout(resolve, 900 * (2 ** attempt) + Math.floor(Math.random() * 300)));
+    }
     const raw = await upstream.text();
     let data = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
