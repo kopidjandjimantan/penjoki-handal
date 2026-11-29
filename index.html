@@ -847,6 +847,7 @@
     const state = {
       isOverrideDb: false,
       searchIndex: [],
+      searchPostings: null,
       categoryPills: ["Semua"],
       activeCategory: "Semua",
       searchQuery: "",
@@ -1122,6 +1123,51 @@
     // =========================================================================
     // 3. PENCARIAN INSTAN DENGAN SMART RANKING & FILTER KATEGORI
     // =========================================================================
+
+    // Indeks terbalik ringan: mempersempit kandidat pencarian tanpa memindai
+    // seluruh 99 ribu+ soal pada setiap perubahan ketikan.
+    // Indeks terbalik hemat memori: bucket awalan 3 huruf mempersempit
+    // kandidat, sehingga pencarian normal tidak memindai seluruh 99 ribu soal.
+    function buildSearchPostings() {
+      const prefix3 = new Map();
+      const exact2 = new Map();
+      const addPosting = (map, key, index) => {
+        let list = map.get(key);
+        if (!list) map.set(key, list = []);
+        list.push(index);
+      };
+
+      for (let i = 0; i < state.searchIndex.length; i++) {
+        const item = state.searchIndex[i];
+        const words = new Set(
+          `${item.ql || ""} ${item.al || ""} ${item.cl || ""}`.match(/[a-z0-9]+/g) || []
+        );
+        for (const word of words) {
+          if (word.length === 2) addPosting(exact2, word, i);
+          else if (word.length >= 3) addPosting(prefix3, word.slice(0, 3), i);
+        }
+      }
+      state.searchPostings = { prefix3, exact2, size: state.searchIndex.length };
+    }
+
+    function getSearchCandidates(tokens) {
+      const postings = state.searchPostings;
+      if (!postings || postings.size !== state.searchIndex.length || !tokens.length) return null;
+
+      const candidateSet = new Set();
+      for (const token of tokens) {
+        if (token.length < 2) return null;
+        const list = token.length === 2
+          ? postings.exact2.get(token)
+          : postings.prefix3.get(token.slice(0, 3));
+        // Jika token tidak ditemukan, scan penuh agar fragmen di tengah kata
+        // tetap dapat ditemukan seperti perilaku pencarian sebelumnya.
+        if (!list) return null;
+        for (let i = 0; i < list.length; i++) candidateSet.add(list[i]);
+      }
+      return Array.from(candidateSet).sort((a, b) => a - b);
+    }
+
     function buildDynamicCategories() {
       const freq = new Map();
       for (let i = 0; i < state.searchIndex.length; i++) {
@@ -1164,15 +1210,18 @@
     function executeSearch() {
       const rawQ = state.searchQuery.trim();
       const qLower = rawQ.toLowerCase();
-      const tokens = qLower.split(/\s+/).filter(Boolean);
+      const tokens = (qLower.match(/[a-z0-9]+/g) || []).filter(Boolean);
       const catLower = state.activeCategory.toLowerCase();
 
       document.getElementById("emptyStateSimple").classList.add("hidden");
 
       const strictScored = [];
       const partialScored = [];
+      const candidates = getSearchCandidates(tokens);
+      const scanCount = candidates ? candidates.length : state.searchIndex.length;
 
-      for (let i = 0; i < state.searchIndex.length; i++) {
+      for (let n = 0; n < scanCount; n++) {
+        const i = candidates ? candidates[n] : n;
         const item = state.searchIndex[i];
 
         if (state.activeCategory !== "Semua") {
@@ -1188,9 +1237,7 @@
         let matchedCount = 0;
         let relevanceScore = 0;
 
-        if (qLower.length >= 4 && item.ql.includes(qLower)) {
-          relevanceScore += 50;
-        }
+        if (qLower.length >= 4 && item.ql.includes(qLower)) relevanceScore += 50;
 
         for (let t = 0; t < tokens.length; t++) {
           const tok = tokens[t];
@@ -1214,9 +1261,7 @@
 
       let isPartialFallback = false;
       if (strictScored.length > 0 || tokens.length === 0) {
-        if (tokens.length > 0) {
-          strictScored.sort((a, b) => b.score - a.score);
-        }
+        if (tokens.length > 0) strictScored.sort((a, b) => b.score - a.score);
         state.filteredResults = strictScored.map((s) => s.item);
       } else if (partialScored.length > 0) {
         partialScored.sort((a, b) => b.score - a.score);
@@ -1920,6 +1965,7 @@
 
         state.isOverrideDb = true;
         state.searchIndex = allIndex;
+        buildSearchPostings();
         buildDynamicCategories();
         renderCategoryPills();
         updateDbStatusUI({
@@ -2192,7 +2238,7 @@
         updateSearchInputButtons();
         document.getElementById("aiFallbackSection").classList.add("hidden");
         clearTimeout(searchDebounce);
-        searchDebounce = setTimeout(() => executeSearch(), 100);
+        searchDebounce = setTimeout(() => executeSearch(), 140);
       });
 
       pasteBtn.addEventListener("click", async () => {
@@ -2347,6 +2393,7 @@
         await dbHelper.clearAll();
         state.isOverrideDb = false;
         state.searchIndex = loadEmbeddedQuestionsIntoIndex();
+        buildSearchPostings();
         state.activeCategory = "Semua";
         buildDynamicCategories();
         renderCategoryPills();
@@ -2404,6 +2451,7 @@
           if (loadedIndex.length > 0) {
             state.isOverrideDb = true;
             state.searchIndex = loadedIndex;
+            buildSearchPostings();
             buildDynamicCategories();
             renderCategoryPills();
             updateDbStatusUI(meta);
@@ -2415,6 +2463,7 @@
 
       state.isOverrideDb = false;
       state.searchIndex = loadEmbeddedQuestionsIntoIndex();
+      buildSearchPostings();
       buildDynamicCategories();
       renderCategoryPills();
       updateDbStatusUI(null);

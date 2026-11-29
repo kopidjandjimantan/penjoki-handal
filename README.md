@@ -18,3 +18,12 @@ CATATAN KEAMANAN
 - Jangan menaruh API Key di index.html, GitHub, atau membagikannya kepada pengguna.
 - Semua pengguna website akan memakai kuota/billing dari satu API Key. Atur batas penggunaan dan pantau pemakaian di Google AI Studio/Google Cloud.
 - Endpoint ini memerlukan hosting Vercel dengan fungsi serverless aktif; membuka index.html langsung sebagai file lokal tidak akan menjalankan endpoint AI.
+
+
+## Revisi pencarian dan AI (29 November 2026)
+
+- Pencarian lokal menggunakan indeks awalan kata untuk mempersempit kandidat dari database besar; hasil tetap diranking dan ditampilkan bertahap.
+- Pencarian kategori dan database tertanam/hasil impor membangun ulang indeks saat dataset diganti.
+- Endpoint `/api/gemini` membatasi waktu per model; jika Gemini 3.8 Flash timeout atau terkena 429/5xx, sistem mencoba Gemini 3.5 Flash-Lite.
+- `/api/gemini-v2` dipertahankan sebagai alias kompatibilitas untuk halaman lama yang masih tersimpan di cache.
+- Nama environment variable tetap `GEMINI_API_KEY`.
