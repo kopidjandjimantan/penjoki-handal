@@ -1986,34 +1986,57 @@
     // =========================================================================
     // 6. KOMPRESI GAMBAR SCAN & INTEGRASI GEMINI AI
     // =========================================================================
-    function compressImageFileToBase64(file, maxDimension = 1280, quality = 0.82) {
+    function compressImageFileToBase64(file, maxDimension = 1280, quality = 0.78) {
       return new Promise((resolve, reject) => {
+        if (!file || !file.type || !file.type.startsWith("image/")) {
+          reject(new Error("Pilih file gambar seperti JPG, PNG, atau WEBP."));
+          return;
+        }
+        if (file.size > 20 * 1024 * 1024) {
+          reject(new Error("Ukuran foto maksimal 20 MB. Kompres foto lalu coba lagi."));
+          return;
+        }
+
         const reader = new FileReader();
         reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
-            let { width, height } = img;
-            if (width > maxDimension || height > maxDimension) {
-              if (width > height) {
-                height = Math.round((height * maxDimension) / width);
-                width = maxDimension;
-              } else {
-                width = Math.round((width * maxDimension) / height);
-                height = maxDimension;
+            try {
+              if (!img.naturalWidth || !img.naturalHeight) throw new Error("Ukuran gambar tidak terbaca.");
+              const render = (limit, jpegQuality) => {
+                let width = img.naturalWidth;
+                let height = img.naturalHeight;
+                const scale = Math.min(1, limit / Math.max(width, height));
+                width = Math.max(1, Math.round(width * scale));
+                height = Math.max(1, Math.round(height * scale));
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d", { alpha: false });
+                if (!ctx) throw new Error("Browser tidak dapat memproses foto.");
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(img, 0, 0, width, height);
+                return canvas.toDataURL("image/jpeg", jpegQuality);
+              };
+
+              let dataUrl = render(maxDimension, quality);
+              // Batasi payload agar tidak melewati batas endpoint Vercel.
+              if (dataUrl.length > 5.5 * 1024 * 1024) dataUrl = render(1024, 0.68);
+              if (dataUrl.length > 5.5 * 1024 * 1024) {
+                throw new Error("Foto masih terlalu besar setelah dikompres. Coba foto dengan resolusi lebih rendah.");
               }
+              const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+              if (!base64) throw new Error("Data foto kosong atau gagal dikonversi.");
+              resolve({ dataUrl, base64, mimeType: "image/jpeg" });
+            } catch (error) {
+              reject(error);
             }
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            resolve({ dataUrl, base64: dataUrl.split(",")[1], mimeType: "image/jpeg" });
           };
-          img.onerror = () => reject(new Error("Gambar tidak dapat diproses."));
+          img.onerror = () => reject(new Error("Foto tidak dapat dibuka. Coba gunakan JPG atau PNG."));
           img.src = e.target.result;
         };
-        reader.onerror = () => reject(reader.error);
+        reader.onerror = () => reject(new Error("Gagal membaca file foto dari perangkat."));
         reader.readAsDataURL(file);
       });
     }
@@ -2110,7 +2133,9 @@
           friendlyMessage = "Endpoint AI /api/gemini tidak ditemukan. Pastikan folder api/gemini.js berada sejajar dengan index.html di root repository GitHub, lalu deploy ulang Vercel.";
         } else if (message.includes("HTTP_500") || message.includes("FUNCTION_INVOCATION_FAILED")) {
           friendlyMessage = "Server AI Vercel mengalami kesalahan. Periksa Runtime Logs di Vercel dan pastikan GEMINI_API_KEY sudah diatur di Environment Variables.";
-        } else if (message.includes("NETWORK_ERROR")) {
+        } else if (message.includes("GEMINI_TIMEOUT")) {
+          friendlyMessage = "Gemini terlalu lama memproses permintaan. Coba lagi dengan foto yang lebih jelas atau ukuran lebih kecil.";
+        } else if (message.includes("GEMINI_CONNECTION_FAILED") || message.includes("NETWORK_ERROR")) {
           friendlyMessage = "Tidak dapat terhubung ke server AI. Periksa internet atau jaringan yang digunakan.";
         } else if (message.includes("EMPTY_RESPONSE") || message.includes("PROMPT_BLOCKED")) {
           friendlyMessage = "AI tidak memberikan jawaban untuk permintaan ini. Coba tulis ulang soalnya.";
@@ -2233,7 +2258,9 @@
           document.getElementById("scannedImageCard").classList.remove("hidden");
           askAiForAnswer(searchInput.value, compressed.base64, compressed.mimeType);
         } catch (err) {
-          showToast("Gagal memproses foto soal.");
+          showToast(err?.message || "Gagal memproses foto soal.");
+        } finally {
+          imageInput.value = "";
         }
       });
 
