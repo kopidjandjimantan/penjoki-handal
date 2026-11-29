@@ -179,11 +179,45 @@
     font-size:13px; line-height:1.45; }
   #sh-login-success { display:none; padding:11px 12px; border-radius:11px; color:#087443; background:#e9f9f0;
     font-size:13px; line-height:1.45; }
-  #sh-logout.sh-user-logout { position:static; z-index:auto; flex:0 0 auto; white-space:nowrap;
+  /* Header profil: tiga kolom tetap agar tombol Keluar tidak menimpa identitas. */
+  #sh-user-bar > div:first-child {
+    display:grid !important;
+    grid-template-columns:40px minmax(0,1fr) auto;
+    align-items:start;
+    column-gap:12px;
+    width:100%;
+  }
+  #sh-user-bar > div:first-child > div:nth-child(2) { min-width:0; width:100%; }
+  #sh-user-name {
+    white-space:nowrap !important;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    font-size:clamp(12px,3.5vw,14px) !important;
+    line-height:1.25 !important;
+  }
+  #sh-store-name {
+    white-space:nowrap !important;
+    overflow-x:auto;
+    overflow-y:hidden;
+    text-overflow:clip;
+    scrollbar-width:none;
+    -ms-overflow-style:none;
+    font-size:clamp(9px,2.7vw,11px) !important;
+    line-height:1.35 !important;
+  }
+  #sh-store-name::-webkit-scrollbar { display:none; }
+  #sh-logout.sh-user-logout {
+    position:static; z-index:1; flex:0 0 auto; white-space:nowrap;
     border:1px solid #dbeafe; border-radius:999px; background:#fff; color:#174a91;
-    padding:8px 11px; font:700 12px Inter,sans-serif; box-shadow:0 4px 14px rgba(15,41,74,.12);
-    display:none; margin:0; align-self:flex-start; }
-  #sh-live-clock { font-variant-numeric:tabular-nums; }
+    padding:8px 10px; font:700 12px Inter,sans-serif; box-shadow:0 4px 14px rgba(15,41,74,.12);
+    display:none; margin:0; align-self:start; cursor:pointer; touch-action:manipulation;
+  }
+  #sh-logout.sh-user-logout:active { transform:scale(.97); background:#eff6ff; }
+  #sh-live-clock { font-variant-numeric:tabular-nums; white-space:normal; }
+  @media(max-width:360px) {
+    #sh-user-bar > div:first-child { grid-template-columns:36px minmax(0,1fr) auto; column-gap:8px; }
+    #sh-logout.sh-user-logout { padding:7px 8px; font-size:11px; }
+  }
   @media(max-width:360px){ .sh-login-card{padding:25px 19px 20px;border-radius:22px} }
 </style>
 <div id="sh-login-screen" role="dialog" aria-modal="true" aria-label="Login Si Joki Handal">
@@ -231,16 +265,12 @@
   const successBox = document.getElementById('sh-login-success');
   function unlock(user) {
     screen.classList.add('sh-hidden');
-    const logoutBtn = document.getElementById('sh-logout');
-    if (logoutBtn) logoutBtn.style.display = 'block';
     try { sessionStorage.setItem('sh_login_user', JSON.stringify(user)); } catch(e) {}
     document.body.dataset.shAuthenticated = 'true';
     window.dispatchEvent(new CustomEvent('sh-user-login', { detail: user }));
   }
   function lock() {
     screen.classList.remove('sh-hidden');
-    const logoutBtn = document.getElementById('sh-logout');
-    if (logoutBtn) logoutBtn.style.display = 'none';
     document.body.dataset.shAuthenticated = 'false';
     window.dispatchEvent(new CustomEvent('sh-user-logout'));
     try { sessionStorage.removeItem('sh_login_user'); } catch(e) {}
@@ -278,7 +308,14 @@
     successBox.style.display = 'block';
     setTimeout(() => unlock(user), 450);
   });
-  logoutBtn.addEventListener('click', lock);
+  const logoutButton = document.getElementById('sh-logout');
+  if (logoutButton) {
+    logoutButton.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      lock();
+    });
+  }
 })();
 </script>
 
@@ -293,8 +330,8 @@
       <div class="flex items-start gap-3 w-full min-w-0">
         <div class="w-10 h-10 shrink-0 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center"><i class="fa-solid fa-user"></i></div>
         <div class="flex-1 min-w-0 pt-0.5">
-          <div id="sh-user-name" class="text-sm font-extrabold text-[#0F294A] leading-snug break-words">Nama Toko</div>
-          <div id="sh-store-name" class="mt-0.5 text-[11px] font-semibold text-slate-500 leading-snug break-words">Kode Toko | NIK | Nama Personil</div>
+          <div id="sh-user-name" class="text-sm font-extrabold text-[#0F294A] leading-snug">Nama Toko</div>
+          <div id="sh-store-name" class="mt-0.5 text-[11px] font-semibold text-slate-500 leading-snug" title="Kode toko, NIK, dan nama personel">Kode Toko | NIK | Nama Personil</div>
           <div id="sh-live-clock" class="mt-1 text-[11px] font-bold text-blue-700 leading-snug" aria-live="off">Memuat waktu...</div>
         </div>
         <button id="sh-logout" type="button" class="sh-user-logout shrink-0 self-start"><i class="fa-solid fa-right-from-bracket"></i> Keluar</button>
