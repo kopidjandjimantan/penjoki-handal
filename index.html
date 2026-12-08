@@ -1027,6 +1027,53 @@ let EMBEDDED_QUESTIONS = [];
       return indexed;
     }
 
+    // Startup versi ringan: pecah pekerjaan menjadi beberapa batch agar HP
+    // tetap responsif saat memproses database besar.
+    async function loadEmbeddedQuestionsIntoIndexAsync() {
+      const list = Array.isArray(EMBEDDED_QUESTIONS) ? EMBEDDED_QUESTIONS : [];
+      const indexed = [];
+      const status = document.getElementById("resultStatusText");
+      const total = list.length;
+      const batchSize = 1200;
+      for (let start = 0; start < total; start += batchSize) {
+        const end = Math.min(start + batchSize, total);
+        for (let i = start; i < end; i++) {
+          const entry = buildIndexEntry(list[i], i + 1);
+          if (entry.q && entry.a) indexed.push(entry);
+        }
+        if (status) status.textContent = `Menyiapkan database… ${Math.round(end / Math.max(total, 1) * 100)}%`;
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      return indexed;
+    }
+
+    async function buildSearchPostingsAsync() {
+      const prefix3 = new Map();
+      const exact2 = new Map();
+      const addPosting = (map, key, index) => {
+        let list = map.get(key);
+        if (!list) map.set(key, list = []);
+        list.push(index);
+      };
+      const total = state.searchIndex.length;
+      const batchSize = 1800;
+      const status = document.getElementById("resultStatusText");
+      for (let start = 0; start < total; start += batchSize) {
+        const end = Math.min(start + batchSize, total);
+        for (let i = start; i < end; i++) {
+          const item = state.searchIndex[i];
+          const words = new Set(`${item.ql || ""} ${item.al || ""} ${item.cl || ""}`.match(/[a-z0-9]+/g) || []);
+          for (const word of words) {
+            if (word.length === 2) addPosting(exact2, word, i);
+            else if (word.length >= 3) addPosting(prefix3, word.slice(0, 3), i);
+          }
+        }
+        if (status) status.textContent = `Mengoptimalkan pencarian… ${Math.round(end / Math.max(total, 1) * 100)}%`;
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      state.searchPostings = { prefix3, exact2, size: total };
+    }
+
     function parseQuestionAndOptions(questionText, answerText, existingOptions, explicitOptionsRaw) {
       let options = Array.isArray(existingOptions) && existingOptions.length > 0 ? [...existingOptions] : [];
       let cleanQuestion = questionText;
@@ -1232,6 +1279,18 @@ let EMBEDDED_QUESTIONS = [];
       const catLower = state.activeCategory.toLowerCase();
 
       document.getElementById("emptyStateSimple").classList.add("hidden");
+
+      // Jangan membangun array 99 ribu hasil saat halaman baru dibuka.
+      // Database tetap siap; hasil baru diproses ketika pengguna mencari.
+      if (tokens.length === 0 && state.activeCategory === "Semua") {
+        state.filteredResults = [];
+        state.renderedCount = 0;
+        document.getElementById("questionsContainer").innerHTML = "";
+        document.getElementById("loadMoreWrapper").classList.add("hidden");
+        document.getElementById("resultStatusText").textContent =
+          `${state.searchIndex.length.toLocaleString("id-ID")} soal + materi siap dicari`;
+        return;
+      }
 
       const strictScored = [];
       const partialScored = [];
@@ -2461,6 +2520,8 @@ let EMBEDDED_QUESTIONS = [];
 
       startLiveCountdown();
       bindEvents();
+      const startupStatus = document.getElementById("resultStatusText");
+      if (startupStatus) startupStatus.textContent = "Menyiapkan aplikasi…";
 
       // Cek apakah ada tambahan data di IndexedDB; jika tidak ada, langsung pakai EMBEDDED_QUESTIONS
       try {
@@ -2470,7 +2531,7 @@ let EMBEDDED_QUESTIONS = [];
           if (loadedIndex.length > 0) {
             state.isOverrideDb = true;
             state.searchIndex = loadedIndex;
-            buildSearchPostings();
+            await buildSearchPostingsAsync();
             buildDynamicCategories();
             renderCategoryPills();
             updateDbStatusUI(meta);
@@ -2487,7 +2548,7 @@ let EMBEDDED_QUESTIONS = [];
       try {
         // File HTML hasil ekspor mandiri sudah membawa database di dalam script.
         if (!Array.isArray(EMBEDDED_QUESTIONS) || EMBEDDED_QUESTIONS.length === 0) {
-          const datasetResponse = await fetch('./questions.json', { cache: 'no-cache' });
+          const datasetResponse = await fetch('./questions.json');
           if (!datasetResponse.ok) throw new Error('HTTP ' + datasetResponse.status);
           EMBEDDED_QUESTIONS = await datasetResponse.json();
         }
@@ -2504,8 +2565,8 @@ let EMBEDDED_QUESTIONS = [];
         executeSearch();
         return;
       }
-      state.searchIndex = loadEmbeddedQuestionsIntoIndex();
-      buildSearchPostings();
+      state.searchIndex = await loadEmbeddedQuestionsIntoIndexAsync();
+      await buildSearchPostingsAsync();
       buildDynamicCategories();
       renderCategoryPills();
       updateDbStatusUI(null);
