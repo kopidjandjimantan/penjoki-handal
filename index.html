@@ -2485,12 +2485,20 @@ let EMBEDDED_QUESTIONS = [];
       const meta = await dbHelper.getMeta();
       if (meta && meta.seedVersion === 1 && meta.totalCount) return meta;
       const status = document.getElementById("resultStatusText");
-      await dbHelper.clearAll();
-      status.textContent = "Menyiapkan database awal…";
+      status.textContent = "Memeriksa paket database…";
       const manifestResponse = await fetch("./data/manifest.json", {cache:"no-cache"});
-      if(!manifestResponse.ok) throw new Error("Manifest database tidak ditemukan");
+      if(!manifestResponse.ok) throw new Error("Manifest database tidak ditemukan. Unggah folder data lengkap dari paket aplikasi.");
       const manifest = await manifestResponse.json();
+      if (!manifest || !Array.isArray(manifest.chunks) || manifest.chunks.length === 0 || !Number(manifest.total)) {
+        throw new Error("Manifest database kosong atau tidak valid. Database lama tidak dihapus.");
+      }
+      const declaredCount = manifest.chunks.reduce((sum, chunk) => sum + Number(chunk.count || 0), 0);
+      if (declaredCount !== Number(manifest.total) || manifest.chunks.some(chunk => !chunk.file || !Number(chunk.count))) {
+        throw new Error("Daftar potongan database tidak lengkap. Database lama tidak dihapus.");
+      }
       state.seedCategories = manifest.categories || [];
+      // Baru bersihkan database lama setelah manifest terbukti berisi data.
+      await dbHelper.clearAll();
       let inserted=0;
       for(let i=0;i<manifest.chunks.length;i++){
         const chunk=manifest.chunks[i];
