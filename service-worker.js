@@ -50,22 +50,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.endsWith('/questions.json')) {
-    const networkUpdate = caches.open(CACHE_NAME).then((cache) =>
-      fetch(request).then((response) => {
-        if (response && response.ok) cache.put(request, response.clone());
-        return response;
-      })
-    );
-    // Daftarkan pembaruan saat event fetch masih aktif.
-    event.waitUntil(networkUpdate.catch(() => {}));
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request);
-      return cached || networkUpdate;
-    })());
-    return;
-  }
 
   // Halaman: utamakan jaringan agar data dan fitur website tetap terbaru.
   if (request.mode === 'navigate') {

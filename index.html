@@ -845,7 +845,7 @@
   <!-- ======================================================================= -->
   <script id="embedded-database-script">
 /* === EMBEDDED_DATA_START === */
-/* Database normal dimuat dari questions.json secara asinkron. */
+/* Database utama tunggal dimuat secara streaming dari data/questions-all.ndjson.gz. */
 /* === EMBEDDED_DATA_END === */
 let EMBEDDED_QUESTIONS = [];
 </script>
@@ -881,8 +881,7 @@ let EMBEDDED_QUESTIONS = [];
       isImporting: false,
       cancelImportRequested: false,
       resetConfirmStep: false,
-      lastScannedImage: null,
-      searchRunId: 0
+      lastScannedImage: null
     };
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -890,9 +889,11 @@ let EMBEDDED_QUESTIONS = [];
     function makeSearchTokens(question, answer, category) {
       const words = `${question || ""} ${answer || ""} ${category || ""}`.toLowerCase().match(/[a-z0-9]+/g) || [];
       const tokens = new Set();
+      // Satu kunci per kata: 2 karakter untuk kata pendek, 3 karakter
+      // untuk kata panjang. Ini mengurangi entri multiEntry IndexedDB.
       for (const word of words) {
-        if (word.length >= 2) tokens.add(word.slice(0, 2));
-        if (word.length >= 3) tokens.add(word.slice(0, 3));
+        if (word.length === 2) tokens.add(word);
+        else if (word.length >= 3) tokens.add(word.slice(0, 3));
       }
       return Array.from(tokens);
     }
@@ -1281,145 +1282,68 @@ let EMBEDDED_QUESTIONS = [];
       });
     }
 
-    // Pencarian cepat: ambil kandidat dari indeks IndexedDB yang paling kecil,
-    // lalu cocokkan teks hanya pada kandidat tersebut (bukan seluruh database).
-    let activeSearchRun = 0;
-
-    function getFastIndexedCandidates(store, tokens, activeCategory) {
-      return new Promise((resolve, reject) => {
-        const indexable = Array.from(new Set(tokens
-          .filter(token => token.length >= 2)
-          .map(token => token.length === 2 ? token : token.slice(0, 3))));
-
-        // Kategori saja: gunakan indeks kategori, tanpa membuka seluruh tabel.
-        if (!indexable.length && activeCategory && activeCategory !== "Semua") {
-          const req = store.index("category").getAll(IDBKeyRange.only(activeCategory));
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
-          return;
-        }
-
-        // Pencarian 1 karakter tidak dapat dipersempit oleh indeks prefix.
-        if (!indexable.length) { resolve(null); return; }
-
-        const searchIndex = store.index("searchTokens");
-        const counts = [];
-        let pending = indexable.length;
-        let failed = false;
-        indexable.forEach(key => {
-          const req = searchIndex.count(IDBKeyRange.only(key));
-          req.onsuccess = () => {
-            counts.push({ key, count: req.result || 0 });
-            pending--;
-            if (pending === 0 && !failed) {
-              // Jika tidak ada awalan yang cocok, jangan lakukan scan 500 ribu baris.
-              const best = counts.reduce((a, b) => b.count < a.count ? b : a, counts[0]);
-              if (!best || best.count === 0) { resolve([]); return; }
-              const getReq = searchIndex.getAll(IDBKeyRange.only(best.key));
-              getReq.onsuccess = () => resolve(getReq.result || []);
-              getReq.onerror = () => reject(getReq.error);
-            }
-          };
-          req.onerror = () => { if (!failed) { failed = true; reject(req.error); } };
-        });
-      });
-    }
-
     async function executeSearch() {
-      const runId = ++activeSearchRun;
-      state.searchRunId = runId;
       const rawQ = state.searchQuery.trim();
       const qLower = rawQ.toLowerCase();
       const tokens = (qLower.match(/[a-z0-9]+/g) || []).filter(Boolean);
+      document.getElementById("emptyStateSimple").classList.add("hidden");
       const container = document.getElementById("questionsContainer");
       const statusEl = document.getElementById("resultStatusText");
-      const emptyEl = document.getElementById("emptyStateSimple");
-      const loadMore = document.getElementById("loadMoreWrapper");
-
       if (!tokens.length && state.activeCategory === "Semua") {
         state.filteredResults = []; state.renderedCount = 0; container.innerHTML = "";
-        loadMore.classList.add("hidden"); emptyEl.classList.add("hidden");
+        document.getElementById("loadMoreWrapper").classList.add("hidden");
         statusEl.textContent = `${state.totalCount.toLocaleString("id-ID")} soal + materi siap dicari`;
         return;
       }
-
       statusEl.textContent = "Mencari di database…";
       container.innerHTML = ""; state.filteredResults = []; state.renderedCount = 0;
-      emptyEl.classList.add("hidden"); loadMore.classList.add("hidden");
-
       try {
         const db = await dbHelper.open();
-        if (runId !== activeSearchRun) return;
         const tx = db.transaction(STORE_QUESTIONS, "readonly");
         const store = tx.objectStore(STORE_QUESTIONS);
-        let candidates = await getFastIndexedCandidates(store, tokens, state.activeCategory);
-        if (runId !== activeSearchRun) return;
-
+        let source = store;
+        let key = null;
+        if (tokens.length && tokens.every(t => t.length >= 2)) {
+          const bestToken = tokens.slice().sort((a,b)=>b.length-a.length)[0];
+          key = bestToken.length === 2 ? bestToken.slice(0,2) : bestToken.slice(0,3);
+          source = store.index("searchTokens");
+        } else if (state.activeCategory !== "Semua" && !tokens.length) {
+          source = store.index("category"); key = state.activeCategory;
+        }
         const matches = [];
         let matchedTotal = 0;
-        const testRecord = (raw) => {
-          const q = String(raw.question || raw.pertanyaan || raw.soal || "");
-          const a = String(raw.answer || raw.jawaban || "");
-          const c = String(raw.category || raw.kategori || "UMUM");
-          const ql = q.toLowerCase(), al = a.toLowerCase(), cl = c.toLowerCase();
-          if (state.activeCategory !== "Semua" && cl !== state.activeCategory.toLowerCase()) return;
-          if (!tokens.every(token => ql.includes(token) || al.includes(token) || cl.includes(token))) return;
-
-          let score = 0;
-          if (qLower.length >= 4 && ql.includes(qLower)) score += 50;
-          for (const token of tokens) {
-            if (ql.includes(token)) score += 5;
-            if (al.includes(token)) score += 3;
-            if (cl.includes(token)) score += 1;
-          }
-          matchedTotal++;
-          matches.push({ item: buildIndexEntry(raw, raw.id), score });
-          // Batasi hasil kerja dan biaya sorting untuk ponsel.
-          if (matches.length >= 3500) {
-            matches.sort((a, b) => b.score - a.score);
-            matches.length = 3000;
-          }
-        };
-
-        if (candidates === null) {
-          // Jalur cadangan hanya untuk pencarian sangat pendek (mis. satu huruf).
-          // Gunakan transaksi baru karena transaksi kandidat sebelumnya sudah selesai.
-          const scanTx = db.transaction(STORE_QUESTIONS, "readonly");
-          const scanStore = scanTx.objectStore(STORE_QUESTIONS);
-          await new Promise((resolve, reject) => {
-            const req = scanStore.openCursor();
-            req.onsuccess = e => {
-              const cursor = e.target.result;
-              if (!cursor) { resolve(); return; }
-              testRecord(cursor.value);
-              cursor.continue();
-            };
-            req.onerror = () => reject(req.error);
-          });
-        } else {
-          for (let i = 0; i < candidates.length; i++) {
-            if (runId !== activeSearchRun) return;
-            testRecord(candidates[i]);
-          }
-        }
-
-        if (runId !== activeSearchRun) return;
-        matches.sort((a, b) => b.score - a.score);
-        state.filteredResults = matches.slice(0, 3000).map(x => x.item);
-        statusEl.textContent = matchedTotal > 3000
-          ? `3.000+ hasil (ditampilkan bertahap)`
-          : `${matchedTotal.toLocaleString("id-ID")} hasil`;
-
-        if (!state.filteredResults.length && tokens.length) {
-          if (document.getElementById("aiFallbackSection").classList.contains("hidden")) emptyEl.classList.remove("hidden");
-          loadMore.classList.add("hidden");
-          return;
+        await new Promise((resolve,reject) => {
+          const req = key === null ? source.openCursor() : source.openCursor(IDBKeyRange.only(key));
+          req.onsuccess = e => {
+            const cur=e.target.result;
+            if(!cur){resolve();return;}
+            const raw=cur.value;
+            const item=buildIndexEntry(raw,raw.id);
+            if ((!state.activeCategory || state.activeCategory === "Semua" || item.c.toLowerCase()===state.activeCategory.toLowerCase()) &&
+                tokens.every(t => item.ql.includes(t) || item.al.includes(t) || item.cl.includes(t))) {
+              let score=0;
+              if(qLower.length>=4 && item.ql.includes(qLower)) score+=50;
+              for(const t of tokens){ if(item.ql.includes(t)) score+=5; if(item.al.includes(t)) score+=3; if(item.cl.includes(t)) score+=1; }
+              matchedTotal++;
+              matches.push({item,score});
+              if (matches.length >= 5000) {
+                matches.sort((a,b)=>b.score-a.score);
+                matches.length = 3000;
+              }
+            }
+            cur.continue();
+          };
+          req.onerror=()=>reject(req.error);
+        });
+        matches.sort((a,b)=>b.score-a.score);
+        state.filteredResults=matches.slice(0,3000).map(x=>x.item);
+        statusEl.textContent = matchedTotal > 3000 ? `3.000+ hasil (ditampilkan bertahap)` : `${matchedTotal.toLocaleString("id-ID")} hasil`;
+        if(!state.filteredResults.length && tokens.length){
+          if(document.getElementById("aiFallbackSection").classList.contains("hidden")) document.getElementById("emptyStateSimple").classList.remove("hidden");
+          document.getElementById("loadMoreWrapper").classList.add("hidden"); return;
         }
         renderNextPage(tokens);
-      } catch (err) {
-        console.error(err);
-        if (runId === activeSearchRun) statusEl.textContent = "Pencarian gagal. Coba muat ulang aplikasi.";
-      }
+      } catch(err) { console.error(err); statusEl.textContent="Pencarian gagal. Coba muat ulang aplikasi."; }
     }
 
     function renderNextPage(tokens) {
@@ -2361,7 +2285,7 @@ let EMBEDDED_QUESTIONS = [];
         updateSearchInputButtons();
         document.getElementById("aiFallbackSection").classList.add("hidden");
         clearTimeout(searchDebounce);
-        searchDebounce = setTimeout(() => executeSearch(), 80);
+        searchDebounce = setTimeout(() => executeSearch(), 140);
       });
 
       pasteBtn.addEventListener("click", async () => {
@@ -2560,42 +2484,88 @@ let EMBEDDED_QUESTIONS = [];
     }
 
     async function seedBundledDatabase() {
+      const SEED_VERSION = 2;
       const meta = await dbHelper.getMeta();
-      if (meta && meta.seedVersion === 1 && meta.totalCount) return meta;
+      if (meta && meta.seedVersion === SEED_VERSION && meta.totalCount) return meta;
+
       const status = document.getElementById("resultStatusText");
-      status.textContent = "Memeriksa paket database…";
-      const manifestResponse = await fetch("./data/manifest.json", {cache:"no-cache"});
-      if(!manifestResponse.ok) throw new Error("Manifest database tidak ditemukan. Unggah folder data lengkap dari paket aplikasi.");
+      if (status) status.textContent = "Menyiapkan satu database utama…";
+      const manifestResponse = await fetch("./data/manifest.json", { cache: "no-cache" });
+      if (!manifestResponse.ok) throw new Error("Metadata database utama tidak ditemukan.");
       const manifest = await manifestResponse.json();
-      if (!manifest || !Array.isArray(manifest.chunks) || manifest.chunks.length === 0 || !Number(manifest.total)) {
-        throw new Error("Manifest database kosong atau tidak valid. Database lama tidak dihapus.");
-      }
-      const declaredCount = manifest.chunks.reduce((sum, chunk) => sum + Number(chunk.count || 0), 0);
-      if (declaredCount !== Number(manifest.total) || manifest.chunks.some(chunk => !chunk.file || !Number(chunk.count))) {
-        throw new Error("Daftar potongan database tidak lengkap. Database lama tidak dihapus.");
-      }
-      state.seedCategories = manifest.categories || [];
-      // Baru bersihkan database lama setelah manifest terbukti berisi data.
+      if (!manifest.file || !Number(manifest.total)) throw new Error("Metadata database utama tidak valid.");
+      const response = await fetch(manifest.file, { cache: "no-cache" });
+      if (!response.ok) throw new Error("File database utama tidak ditemukan. Unggah folder data lengkap.");
+      if (!window.DecompressionStream || !response.body) throw new Error("Browser belum mendukung streaming database terkompresi. Perbarui Chrome.");
+      state.seedCategories = Array.isArray(manifest.categories) ? manifest.categories : [];
+
+      // Hanya hapus database lama setelah metadata dan file utama berhasil ditemukan.
       await dbHelper.clearAll();
-      let inserted=0;
-      for(let i=0;i<manifest.chunks.length;i++){
-        const chunk=manifest.chunks[i];
-        status.textContent=`Memasang database ${i+1}/${manifest.chunks.length}…`;
-        const response=await fetch(chunk.file);
-        if(!response.ok) throw new Error("Gagal mengambil "+chunk.file);
-        const compressed=await response.arrayBuffer();
-        if(!window.DecompressionStream) throw new Error("Browser belum mendukung pemasangan database otomatis. Perbarui Chrome.");
-        const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-        const json=await new Response(stream).text();
-        const rows=JSON.parse(json);
-        for(let p=0;p<rows.length;p+=IDB_BATCH_SIZE){ await dbHelper.bulkInsert(rows.slice(p,p+IDB_BATCH_SIZE)); }
-        inserted+=rows.length;
+      let inserted = 0;
+      let batch = [];
+      let carry = "";
+      const decoder = new TextDecoder("utf-8");
+
+      const saveBatch = async () => {
+        if (!batch.length) return;
+        const count = batch.length;
+        await dbHelper.bulkInsert(batch);
+        inserted += count;
+        batch = [];
+        if (status) status.textContent = `Memasang database utama… ${inserted.toLocaleString("id-ID")} soal`;
         await sleep(0);
+      };
+
+      const consumeLines = async (text, final = false) => {
+        const combined = carry + text;
+        const lines = combined.split("\n");
+        carry = final ? "" : (lines.pop() || "");
+        if (final && lines.length === 0 && combined.trim()) lines.push(combined);
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          const row = JSON.parse(trimmed);
+          if (row && row.question && row.answer) batch.push(row);
+          if (batch.length >= 1800) await saveBatch();
+        }
+      };
+
+      const decompressed = response.body.pipeThrough(new DecompressionStream("gzip"));
+      const reader = decompressed.getReader();
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          await consumeLines(decoder.decode(value, { stream: true }));
+        }
+        await consumeLines(decoder.decode(), true);
+      } finally {
+        reader.releaseLock();
       }
-      const db=await dbHelper.open();
-      const actual=await new Promise((resolve,reject)=>{const tx=db.transaction(STORE_QUESTIONS,"readonly");const req=tx.objectStore(STORE_QUESTIONS).count();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
-      const saved={seedVersion:1,totalCount:actual,fileNames:"Database bawaan + 7 materi Excel",updatedAt:"Otomatis",isOverride:false,categories:state.seedCategories};
-      await dbHelper.saveMeta(saved); state.totalCount=actual;
+      if (carry.trim()) {
+        const row = JSON.parse(carry.trim());
+        if (row && row.question && row.answer) batch.push(row);
+      }
+      await saveBatch();
+
+      const db = await dbHelper.open();
+      const actual = await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_QUESTIONS, "readonly");
+        const req = tx.objectStore(STORE_QUESTIONS).count();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const saved = {
+        seedVersion: SEED_VERSION,
+        totalCount: actual,
+        fileNames: "Database utama terpadu",
+        updatedAt: "Otomatis",
+        isOverride: false,
+        categories: state.seedCategories
+      };
+      await dbHelper.saveMeta(saved);
+      state.totalCount = actual;
+      if (status) status.textContent = `${actual.toLocaleString("id-ID")} soal siap dicari`;
       return saved;
     }
 
