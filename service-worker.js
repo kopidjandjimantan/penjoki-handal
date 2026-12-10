@@ -1,4 +1,4 @@
-const CACHE_NAME = 'si-joki-handal-pwa-fast-start-v4';
+const CACHE_NAME = 'si-joki-handal-pwa-fast-start-v5';
 const APP_SHELL = [
   './',
   './manifest.webmanifest',
@@ -38,6 +38,18 @@ self.addEventListener('fetch', (event) => {
 
   // Database besar disimpan setelah unduhan pertama agar pembukaan berikutnya
   // dari ikon aplikasi dapat memakai cache tanpa mengunduh ulang seluruh data.
+  if (url.pathname.includes('/data/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response && response.ok) await cache.put(request, response.clone());
+      return response;
+    })());
+    return;
+  }
+
   if (url.pathname.endsWith('/questions.json')) {
     const networkUpdate = caches.open(CACHE_NAME).then((cache) =>
       fetch(request).then((response) => {

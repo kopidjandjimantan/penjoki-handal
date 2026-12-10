@@ -1,37 +1,28 @@
-SI JOKI HANDAL — AI TERPUSAT
+# Si Joki Handal
 
-PENTING: Agar semua akun dan perangkat menggunakan API Key AI yang sama, API Key disimpan di server Vercel, bukan di localStorage/browser.
+## Database bawaan
 
-LANGKAH SETUP VERCEL
-1. Buka https://vercel.com/dashboard lalu pilih project website Si Joki Handal.
-2. Buka Settings > Environment Variables.
-3. Tambahkan variable:
-   Name: GEMINI_API_KEY
-   Value: tempel API Key dari Google AI Studio.
-4. Pilih environment Production (tambahkan Preview/Development jika diperlukan), lalu Save.
-5. Buka Deployments dan lakukan Redeploy deployment terbaru (atau push ZIP/revisi ini ke GitHub agar deploy otomatis).
-6. Buka website dan uji tombol AI.
+Aplikasi ini sudah dilengkapi database bawaan dari database lama dan 7 materi Excel yang disediakan. Total gabungan yang dibundel: **529.501 soal**.
 
-File api/gemini.js adalah endpoint serverless Vercel. Endpoint ini membaca GEMINI_API_KEY dari environment server dan tidak mengirimkan nilai API Key ke browser.
+Materi Excel yang disertakan dalam database:
+- ETRANS 2026
+- ETRANS CREW
+- Latihan Soal Penataan Barang
+- Latihan Soal Administrasi
+- Latihan Soal Daily Activity
+- LATIHAN BEANSPOT 2026
+- Latihan Soal Penyimpanan (ketiga pasangan kolom soal/jawab diproses)
 
-CATATAN KEAMANAN
-- Jangan menaruh API Key di index.html, GitHub, atau membagikannya kepada pengguna.
-- Semua pengguna website akan memakai kuota/billing dari satu API Key. Atur batas penggunaan dan pantau pemakaian di Google AI Studio/Google Cloud.
-- Endpoint ini memerlukan hosting Vercel dengan fungsi serverless aktif; membuka index.html langsung sebagai file lokal tidak akan menjalankan endpoint AI.
+File database dikompresi dalam `data/questions-*.json.gz`. Saat aplikasi pertama kali dibuka, aplikasi memasang data secara bertahap ke IndexedDB browser. Pembukaan berikutnya menggunakan database lokal sehingga tidak perlu mengunduh dan memasang ulang selama data browser tidak dihapus.
 
+## Pencarian dan performa
 
-## Revisi pencarian dan AI (29 November 2026)
+- Data tidak dimuat seluruhnya ke array JavaScript saat aplikasi dibuka.
+- Pencarian menggunakan indeks multi-entry IndexedDB dan hanya mengambil kandidat yang sesuai.
+- Hasil pencarian ditampilkan bertahap; maksimum 3.000 kandidat disiapkan untuk satu pencarian.
+- Impor XLSX diproses per 3.000 baris agar pembuatan matriks tidak menumpuk seluruh sheet di memori.
+- IndexedDB menggunakan ruang penyimpanan browser/perangkat. Pastikan ruang penyimpanan cukup dan jangan menghapus data situs jika ingin mempertahankan database lokal.
 
-- Pencarian lokal menggunakan indeks awalan kata untuk mempersempit kandidat dari database besar; hasil tetap diranking dan ditampilkan bertahap.
-- Pencarian kategori dan database tertanam/hasil impor membangun ulang indeks saat dataset diganti.
-- Endpoint `/api/gemini` membatasi waktu per model; jika Gemini 3.8 Flash timeout atau terkena 429/5xx, sistem mencoba Gemini 3.5 Flash-Lite.
-- `/api/gemini-v2` dipertahankan sebagai alias kompatibilitas untuk halaman lama yang masih tersimpan di cache.
-- Nama environment variable tetap `GEMINI_API_KEY`.
+## Deploy
 
-
-## Perbaikan aplikasi terinstal (29 November 2026)
-
-- Database 99.750 soal dipindahkan dari JavaScript inline 20 MB ke `questions.json`.
-- Halaman kini dapat dirender lebih dahulu; database dimuat asinkron setelah DOM siap.
-- Service worker menggunakan cache versi baru dan menyimpan `questions.json` setelah unduhan pertama agar pembukaan berikutnya lebih cepat.
-- Setelah deploy, tutup aplikasi terinstal sepenuhnya lalu buka kembali. Jika masih memakai versi lama, hapus aplikasi dari layar utama dan pasang ulang dari Chrome.
+Unggah seluruh isi folder proyek ke GitHub, lalu deploy folder tersebut melalui Vercel. Jangan hanya mengunggah `index.html`; folder `data/` wajib ikut terunggah karena berisi manifest dan potongan database.
