@@ -1281,91 +1281,144 @@ let EMBEDDED_QUESTIONS = [];
       });
     }
 
+    // Pencarian cepat: ambil kandidat dari indeks IndexedDB yang paling kecil,
+    // lalu cocokkan teks hanya pada kandidat tersebut (bukan seluruh database).
+    let activeSearchRun = 0;
+
+    function getFastIndexedCandidates(store, tokens, activeCategory) {
+      return new Promise((resolve, reject) => {
+        const indexable = Array.from(new Set(tokens
+          .filter(token => token.length >= 2)
+          .map(token => token.length === 2 ? token : token.slice(0, 3))));
+
+        // Kategori saja: gunakan indeks kategori, tanpa membuka seluruh tabel.
+        if (!indexable.length && activeCategory && activeCategory !== "Semua") {
+          const req = store.index("category").getAll(IDBKeyRange.only(activeCategory));
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+          return;
+        }
+
+        // Pencarian 1 karakter tidak dapat dipersempit oleh indeks prefix.
+        if (!indexable.length) { resolve(null); return; }
+
+        const searchIndex = store.index("searchTokens");
+        const counts = [];
+        let pending = indexable.length;
+        let failed = false;
+        indexable.forEach(key => {
+          const req = searchIndex.count(IDBKeyRange.only(key));
+          req.onsuccess = () => {
+            counts.push({ key, count: req.result || 0 });
+            pending--;
+            if (pending === 0 && !failed) {
+              // Jika tidak ada awalan yang cocok, jangan lakukan scan 500 ribu baris.
+              const best = counts.reduce((a, b) => b.count < a.count ? b : a, counts[0]);
+              if (!best || best.count === 0) { resolve([]); return; }
+              const getReq = searchIndex.getAll(IDBKeyRange.only(best.key));
+              getReq.onsuccess = () => resolve(getReq.result || []);
+              getReq.onerror = () => reject(getReq.error);
+            }
+          };
+          req.onerror = () => { if (!failed) { failed = true; reject(req.error); } };
+        });
+      });
+    }
+
     async function executeSearch() {
-      const runId = ++state.searchRunId;
+      const runId = ++activeSearchRun;
+      state.searchRunId = runId;
       const rawQ = state.searchQuery.trim();
       const qLower = rawQ.toLowerCase();
       const tokens = (qLower.match(/[a-z0-9]+/g) || []).filter(Boolean);
-      document.getElementById("emptyStateSimple").classList.add("hidden");
       const container = document.getElementById("questionsContainer");
       const statusEl = document.getElementById("resultStatusText");
+      const emptyEl = document.getElementById("emptyStateSimple");
+      const loadMore = document.getElementById("loadMoreWrapper");
+
       if (!tokens.length && state.activeCategory === "Semua") {
         state.filteredResults = []; state.renderedCount = 0; container.innerHTML = "";
-        document.getElementById("loadMoreWrapper").classList.add("hidden");
+        loadMore.classList.add("hidden"); emptyEl.classList.add("hidden");
         statusEl.textContent = `${state.totalCount.toLocaleString("id-ID")} soal + materi siap dicari`;
         return;
       }
+
       statusEl.textContent = "Mencari di database…";
       container.innerHTML = ""; state.filteredResults = []; state.renderedCount = 0;
+      emptyEl.classList.add("hidden"); loadMore.classList.add("hidden");
+
       try {
         const db = await dbHelper.open();
-        // Pilih token paling jarang berdasarkan jumlah entri indeks.
-        // Ini menghindari pemindaian kandidat besar hanya karena token terpanjang.
-        let key = null;
-        // Token 1 karakter (misalnya angka 1/8/9) tetap dipakai untuk
-        // pencocokan, tetapi tidak dijadikan anchor indeks. Utamakan kata 3+
-        // karakter agar pencarian campuran angka + kata tidak memindai seluruh DB.
-        let indexTokens = tokens.filter(t => t.length >= 3);
-        if (!indexTokens.length) indexTokens = tokens.filter(t => t.length === 2);
-        const hasIndexToken = indexTokens.length > 0;
-        if (hasIndexToken) {
-          const keys = indexTokens.map(t => t.length === 2 ? t.slice(0,2) : t.slice(0,3));
-          const counts = await Promise.all(keys.map(k => new Promise((resolve, reject) => {
-            const countTx = db.transaction(STORE_QUESTIONS, "readonly");
-            const req = countTx.objectStore(STORE_QUESTIONS).index("searchTokens")
-              .count(IDBKeyRange.only(k));
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error);
-          })));
-          if (runId !== state.searchRunId) return;
-          let best = 0;
-          for (let i = 1; i < counts.length; i++) if (counts[i] < counts[best]) best = i;
-          key = keys[best];
-        } else if (state.activeCategory !== "Semua" && !tokens.length) {
-          key = state.activeCategory;
-        }
+        if (runId !== activeSearchRun) return;
         const tx = db.transaction(STORE_QUESTIONS, "readonly");
         const store = tx.objectStore(STORE_QUESTIONS);
-        const source = hasIndexToken
-          ? store.index("searchTokens")
-          : (!tokens.length && state.activeCategory !== "Semua" ? store.index("category") : store);
+        let candidates = await getFastIndexedCandidates(store, tokens, state.activeCategory);
+        if (runId !== activeSearchRun) return;
+
         const matches = [];
         let matchedTotal = 0;
-        await new Promise((resolve,reject) => {
-          const req = key === null ? source.openCursor() : source.openCursor(IDBKeyRange.only(key));
-          req.onsuccess = e => {
-            const cur=e.target.result;
-            if(!cur){resolve();return;}
-            const raw=cur.value;
-            const item=buildIndexEntry(raw,raw.id);
-            if ((!state.activeCategory || state.activeCategory === "Semua" || item.c.toLowerCase()===state.activeCategory.toLowerCase()) &&
-                tokens.every(t => item.ql.includes(t) || item.al.includes(t) || item.cl.includes(t))) {
-              let score=0;
-              if(qLower.length>=4 && item.ql.includes(qLower)) score+=50;
-              for(const t of tokens){ if(item.ql.includes(t)) score+=5; if(item.al.includes(t)) score+=3; if(item.cl.includes(t)) score+=1; }
-              matchedTotal++;
-              matches.push({item,score});
-              if (matches.length >= 12000) {
-                matches.sort((a,b)=>b.score-a.score);
-                matches.length = 3000;
-              }
-            }
-            cur.continue();
-          };
-          req.onerror=()=>reject(req.error);
-        });
-        if (runId !== state.searchRunId) return;
-        matches.sort((a,b)=>b.score-a.score);
-        state.filteredResults=matches.slice(0,3000).map(x=>x.item);
-        statusEl.textContent = matchedTotal > 3000 ? `3.000+ hasil (ditampilkan bertahap)` : `${matchedTotal.toLocaleString("id-ID")} hasil`;
-        if(!state.filteredResults.length && tokens.length){
-          if(document.getElementById("aiFallbackSection").classList.contains("hidden")) document.getElementById("emptyStateSimple").classList.remove("hidden");
-          document.getElementById("loadMoreWrapper").classList.add("hidden"); return;
+        const testRecord = (raw) => {
+          const q = String(raw.question || raw.pertanyaan || raw.soal || "");
+          const a = String(raw.answer || raw.jawaban || "");
+          const c = String(raw.category || raw.kategori || "UMUM");
+          const ql = q.toLowerCase(), al = a.toLowerCase(), cl = c.toLowerCase();
+          if (state.activeCategory !== "Semua" && cl !== state.activeCategory.toLowerCase()) return;
+          if (!tokens.every(token => ql.includes(token) || al.includes(token) || cl.includes(token))) return;
+
+          let score = 0;
+          if (qLower.length >= 4 && ql.includes(qLower)) score += 50;
+          for (const token of tokens) {
+            if (ql.includes(token)) score += 5;
+            if (al.includes(token)) score += 3;
+            if (cl.includes(token)) score += 1;
+          }
+          matchedTotal++;
+          matches.push({ item: buildIndexEntry(raw, raw.id), score });
+          // Batasi hasil kerja dan biaya sorting untuk ponsel.
+          if (matches.length >= 3500) {
+            matches.sort((a, b) => b.score - a.score);
+            matches.length = 3000;
+          }
+        };
+
+        if (candidates === null) {
+          // Jalur cadangan hanya untuk pencarian sangat pendek (mis. satu huruf).
+          // Gunakan transaksi baru karena transaksi kandidat sebelumnya sudah selesai.
+          const scanTx = db.transaction(STORE_QUESTIONS, "readonly");
+          const scanStore = scanTx.objectStore(STORE_QUESTIONS);
+          await new Promise((resolve, reject) => {
+            const req = scanStore.openCursor();
+            req.onsuccess = e => {
+              const cursor = e.target.result;
+              if (!cursor) { resolve(); return; }
+              testRecord(cursor.value);
+              cursor.continue();
+            };
+            req.onerror = () => reject(req.error);
+          });
+        } else {
+          for (let i = 0; i < candidates.length; i++) {
+            if (runId !== activeSearchRun) return;
+            testRecord(candidates[i]);
+          }
+        }
+
+        if (runId !== activeSearchRun) return;
+        matches.sort((a, b) => b.score - a.score);
+        state.filteredResults = matches.slice(0, 3000).map(x => x.item);
+        statusEl.textContent = matchedTotal > 3000
+          ? `3.000+ hasil (ditampilkan bertahap)`
+          : `${matchedTotal.toLocaleString("id-ID")} hasil`;
+
+        if (!state.filteredResults.length && tokens.length) {
+          if (document.getElementById("aiFallbackSection").classList.contains("hidden")) emptyEl.classList.remove("hidden");
+          loadMore.classList.add("hidden");
+          return;
         }
         renderNextPage(tokens);
-      } catch(err) {
+      } catch (err) {
         console.error(err);
-        if (runId === state.searchRunId) statusEl.textContent="Pencarian gagal. Coba muat ulang aplikasi.";
+        if (runId === activeSearchRun) statusEl.textContent = "Pencarian gagal. Coba muat ulang aplikasi.";
       }
     }
 
@@ -2305,11 +2358,10 @@ let EMBEDDED_QUESTIONS = [];
 
       searchInput.addEventListener("input", (e) => {
         state.searchQuery = e.target.value;
-        state.searchRunId++; // hentikan hasil/proses pencarian sebelumnya saat pengguna mengetik
         updateSearchInputButtons();
         document.getElementById("aiFallbackSection").classList.add("hidden");
         clearTimeout(searchDebounce);
-        searchDebounce = setTimeout(() => executeSearch(), 90);
+        searchDebounce = setTimeout(() => executeSearch(), 80);
       });
 
       pasteBtn.addEventListener("click", async () => {
